@@ -204,13 +204,16 @@ function ComboEditor(props: ComboEditorProps) {
   const [superkeysState, setSuperkeysState] = useState<SuperkeyMode>("unsupported");
   /* How the firmware stores tap and hold Superkeys, read from the capabilities at load */
   const [superkeyMode, setSuperkeyMode] = useState<UniqueSuperkeysMode>("unknown");
+  /* Offer the battery percentage key, read from the capabilities at load */
+  const [batteryPercent, setBatteryPercent] = useState(false);
   const uniqueSuperkeys = superkeyMode === "unique";
   const repeatKeyRules = Boolean(store.get("capabilities.repeatKeyRules")) && Boolean(store.get("capabilities.repeatKey"));
   const repeatTapRules = Boolean(store.get("capabilities.repeatKeyTapRules")) && Boolean(store.get("capabilities.repeatKey"));
 
-  /* Follow the Superkey mode when App reads the capabilities again, as after a firmware update. Drafts stay as they are */
+  /* Follow the Superkey mode and the battery percentage key when App reads the capabilities again, as after a firmware update. Drafts stay as they are */
   useEffect(() => {
     setSuperkeyMode(uniqueSuperkeysMode(uniqueSuperkeysStore.get()));
+    setBatteryPercent(Boolean(store.get("capabilities.batteryPercent")));
   }, [capabilitiesRefresh]);
   /* Rows at or above 70 from the load, kept to show what such a result held */
   const [superkeysBeyond, setSuperkeysBeyond] = useState<Map<number, number[]>>(new Map());
@@ -338,6 +341,7 @@ function ComboEditor(props: ComboEditorProps) {
       setSuperkeys(withGeneratedNames(skTable, loadCtx));
       setSuperkeysState(nextSuperkeysState);
       setSuperkeyMode(uniqueSuperkeysMode(uniqueSuperkeysStore.get()));
+      setBatteryPercent(Boolean(store.get("capabilities.batteryPercent")));
       setSuperkeysBeyond(skParsed?.beyond ?? new Map());
 
       const keymapRaw = await currentDevice.noCacheCommand("keymap.custom");
@@ -1634,6 +1638,7 @@ function ComboEditor(props: ComboEditorProps) {
               fullMouse
               multiAction={comboMultiAction()}
               ledCustom={comboLedCustom()}
+              batteryPercent={batteryPercent}
             />
           </>
         ) : (

@@ -166,6 +166,9 @@ const TWO_LINE: Record<number, [string, string]> = {
   17153: ["LED", "PREV."],
   17154: ["LED", "TOGGLE"],
 
+  // Battery percentage (db/wireless.ts)
+  17171: ["BATT.", "%"],
+
   // SpaceCadet (db/spacecadet.ts)
   53591: ["SCadet", "ENABLE"],
   53592: ["SCadet", "DISABLE"],

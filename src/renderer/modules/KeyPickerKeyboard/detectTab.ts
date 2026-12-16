@@ -1,5 +1,6 @@
 import log from "electron-log/renderer";
 import { AutoshiftCodes } from "../../../hw/autoshift";
+import { BatteryCodes } from "../../../hw/battery";
 import { CapsWordCodes } from "../../../hw/capsword";
 import { isHoldCode } from "../../../hw/layerhold";
 import { isRepeatKey } from "../../../hw/repeatkey";
@@ -92,6 +93,10 @@ export const detectTab = (keyCode: number, currentTab: string | undefined, hasMu
   }
 
   if (keyCode >= 54108 && keyCode <= 54111) {
+    tab = "tabWireless";
+  }
+
+  if (keyCode === BatteryCodes.PERCENT) {
     tab = "tabWireless";
   }
 

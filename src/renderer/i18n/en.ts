@@ -396,6 +396,9 @@ const English = {
         batteryLevel: "Battery Level",
         batteryLevelDescription:
           "Assign this key to check the charge of your battery in real time thanks to the LED indicators on the keyboard.",
+        batteryPercent: "Battery Percentage",
+        batteryPercentDescription:
+          "Hold this key to show the exact battery percentage on the number keys. Set the keys and colours in Preferences > Battery.",
         savingModeDescription: "Faster and convenient way to toggle Energy saving mode on and off.",
       },
       layerLens: {

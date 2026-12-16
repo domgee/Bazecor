@@ -32,6 +32,7 @@ import {
 } from "./altRepeat";
 import { ComboBreakReason, comboBreakReason, combosAtPosition } from "./combos";
 import { autoshiftBaseCode, isAutoshift } from "../../hw/autoshift";
+import { BatteryCodes } from "../../hw/battery";
 import { holdShortcut, isHoldCode } from "../../hw/layerhold";
 import { OverlayCodes } from "../../hw/overlay";
 import { isSwapHandsCode } from "../../hw/swaphands";
@@ -293,7 +294,8 @@ export const superkeyTapSeed = (code: number): number | null => {
     (code >= ONESHOT_FIRST && code <= ONESHOT_LAST) ||
     (code >= LAYER_SHIFT_FIRST && code <= LAYER_SHIFT_LAST) ||
     code === OverlayCodes.OVERLAY_KEY ||
-    code === OverlayCodes.OVERLAY_HOLD;
+    code === OverlayCodes.OVERLAY_HOLD ||
+    code === BatteryCodes.PERCENT;
 
   return notOffered ? null : code;
 };

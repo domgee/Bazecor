@@ -361,6 +361,8 @@ export interface StandardViewWireless {
   batteryPowerStatus: string;
   batteryLevel: string;
   batteryLevelDescription: string;
+  batteryPercent: string;
+  batteryPercentDescription: string;
   savingModeDescription: string;
 }
 

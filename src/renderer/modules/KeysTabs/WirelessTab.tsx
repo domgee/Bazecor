@@ -20,8 +20,13 @@ import { BluetoothCodes } from "@Renderer/../hw/bluetooth";
 // }
 // `;
 
-function WirelessTab(props: TabLayoutEditorProps) {
-  const { keyCode, onKeySelect, disabled } = props;
+interface WirelessTabProps extends TabLayoutEditorProps {
+  /* Show the battery percentage key. Only Layout editor cells and combo outputs pass it */
+  batteryPercent?: boolean;
+}
+
+function WirelessTab(props: WirelessTabProps) {
+  const { keyCode, onKeySelect, disabled, batteryPercent = false } = props;
 
   const KC = useMemo(() => {
     if (typeof keyCode === "number") {
@@ -85,6 +90,27 @@ function WirelessTab(props: TabLayoutEditorProps) {
                 {i18n.wireless.bluetooth.pair}
               </Button>
             </div>
+            {batteryPercent && (
+              <div className="flex-1 py-2">
+                <Heading renderAs="h4" headingLevel={4} className="text-base">
+                  {i18n.editor.standardView.wireless.batteryPercent}
+                </Heading>
+                <p className="text-ssm font-medium text-gray-400 dark:text-gray-200">
+                  {i18n.editor.standardView.wireless.batteryPercentDescription}
+                </p>
+                <Button
+                  variant="config"
+                  onClick={() => {
+                    onKeySelect(BatteryCodes.PERCENT);
+                  }}
+                  selected={KC === BatteryCodes.PERCENT}
+                  className="w-max-[124px] w-[124px] text-center mt-2"
+                  size="sm"
+                >
+                  {i18n.editor.standardView.wireless.batteryPercent}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>

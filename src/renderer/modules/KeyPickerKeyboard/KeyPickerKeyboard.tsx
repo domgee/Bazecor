@@ -269,6 +269,8 @@ interface Props {
   multiAction?: MultiActionProps;
   /* Show the custom LED effect block. Only Layout editor cells and combo outputs pass it */
   ledCustom?: LedCustomPicker;
+  /* Offer the battery percentage key on the Wireless tab. Only Layout editor key cells and combo outputs pass it */
+  batteryPercent?: boolean;
 }
 
 interface State {
@@ -295,6 +297,7 @@ function KeyPickerKeyboard(props: Props) {
     fullMouse = false,
     multiAction,
     ledCustom,
+    batteryPercent = false,
   } = props;
   const prevProps = useRef(props);
 
@@ -613,7 +616,7 @@ function KeyPickerKeyboard(props: Props) {
             {isWireless && (
               <TabsContent value="tabWireless" key="tabWireless">
                 <motion.div initial="hidden" animate="visible" key="tabKeys" variants={tabVariants}>
-                  <WirelessTab keyCode={code} onKeySelect={onKeySelect} disabled={disable} />
+                  <WirelessTab keyCode={code} onKeySelect={onKeySelect} disabled={disable} batteryPercent={batteryPercent} />
                 </motion.div>
               </TabsContent>
             )}

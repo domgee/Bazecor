@@ -275,3 +275,44 @@ describe("KeyPickerKeyboard custom LED effects", () => {
     expect(screen.queryByTestId("ledCustomPicker")).toBeNull();
   });
 });
+
+describe("KeyPickerKeyboard battery percentage key", () => {
+  const renderWith = (props: { keyCode: number; batteryPercent?: boolean; onKeySelect?: (keyCode: number) => void }) =>
+    render(
+      <ThemeProvider theme={Light}>
+        <KeyPickerKeyboard
+          onKeySelect={props.onKeySelect ?? vi.fn()}
+          code={{ base: props.keyCode, modified: 0 }}
+          macros={[]}
+          superkeys={[]}
+          keyIndex={0}
+          actTab="editor"
+          selectedlanguage="en-US"
+          isWireless
+          batteryPercent={props.batteryPercent}
+        />
+      </ThemeProvider>,
+    );
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  test("the key opens the Wireless tab with its button selected and the button assigns it", () => {
+    const onKeySelect = vi.fn();
+    renderWith({ keyCode: 17171, batteryPercent: true, onKeySelect });
+
+    expect(screen.getAllByRole("tab", { selected: true })[0].textContent?.trim()).toBe("Wireless");
+    fireEvent.click(screen.getByRole("button", { name: "Battery Percentage" }));
+
+    expect(onKeySelect).toHaveBeenCalledWith(17171);
+  });
+
+  test("a picker that does not pass the prop gets no button", () => {
+    renderWith({ keyCode: 54108 });
+
+    // Check Battery Level so an empty Wireless tab can not pass
+    expect(screen.getByRole("button", { name: "Battery Level" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Battery Percentage" })).toBeNull();
+  });
+});

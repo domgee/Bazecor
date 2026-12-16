@@ -59,6 +59,7 @@ import getLanguage from "../../renderer/utils/language";
 import { BaseKeycodeTableType, KeymapCodeTableType, LanguageType } from "./types";
 import { AUTOSHIFT_MAX_BASE, AUTOSHIFT_MIN_BASE, toAutoshift } from "../../hw/autoshift";
 import { canHoldUntilLayerChange, holdShortcut, isHoldCode } from "../../hw/layerhold";
+import { BatteryCodes } from "../../hw/battery";
 import { SWAP_TAP_MAX_BASE, SWAP_TAP_MIN_BASE, SwapHandsCodes, isSwapTap, toSwapTap } from "../../hw/swaphands";
 
 const store = Store.getStore();
@@ -269,6 +270,9 @@ class KeymapDB {
         return { base: keyCode, modified: 0 };
       case LEDEffectsTable.keys.map(r => r.code).includes(keyCode):
         // LED effect keys
+        return { base: keyCode, modified: 0 };
+      case keyCode === BatteryCodes.PERCENT:
+        // Battery percentage key
         return { base: keyCode, modified: 0 };
       case ShiftToLayerTable.keys.map(r => r.code).includes(keyCode):
         // Layer switch keys

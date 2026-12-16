@@ -151,3 +151,11 @@ describe("custom LED effect slots", () => {
     ]);
   });
 });
+
+describe("battery percentage key", () => {
+  test("BatteryPercent_BattOverPercent", () => {
+    const ctx = faceContext(createModel(), "us", undefined);
+
+    expect(keyFace(17171, ctx).label).toEqual({ primary: "BATT.", subtitle: "%", hold: "" });
+  });
+});

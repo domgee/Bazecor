@@ -29,6 +29,13 @@ const Battery = {
         primary: "LEVEL",
       },
     },
+    {
+      code: BatteryCodes.PERCENT,
+      labels: {
+        top: "BATT.",
+        primary: "%",
+      },
+    },
   ],
 };
 const Bluetooth = {

@@ -439,6 +439,8 @@ const LayoutEditor = (props: LayoutEditorProps) => {
   const [superkeysState, setSuperkeysState] = useState<SuperkeyMode>("unsupported");
   /* How the firmware stores tap and hold Superkeys, read from the capabilities at load */
   const [superkeyMode, setSuperkeyMode] = useState<UniqueSuperkeysMode>("unknown");
+  /* Offer the battery percentage key, read from the capabilities at load */
+  const [batteryPercent, setBatteryPercent] = useState(false);
   const uniqueSuperkeys = superkeyMode === "unique";
   const repeatKeyRules = Boolean(store.get("capabilities.repeatKeyRules")) && Boolean(store.get("capabilities.repeatKey"));
   const repeatTapRules = Boolean(store.get("capabilities.repeatKeyTapRules")) && Boolean(store.get("capabilities.repeatKey"));
@@ -1084,6 +1086,7 @@ const LayoutEditor = (props: LayoutEditorProps) => {
         skBaseline.current = nextSuperkeysState === "ready" ? { ...scanRefs, table: skTable } : null;
         setSuperkeysState(nextSuperkeysState);
         setSuperkeyMode(uniqueSuperkeysMode(uniqueSuperkeysStore.get()));
+        setBatteryPercent(Boolean(store.get("capabilities.batteryPercent")));
         setSuperkeysBeyond(skParsed?.beyond ?? new Map());
         setCombosState(nextCombosState);
         setStrictCombos(nextStrictCombos);
@@ -3582,9 +3585,10 @@ const LayoutEditor = (props: LayoutEditorProps) => {
     }
   }, [capabilitiesRefresh, dominantState, state, loadDominant, isSaving]);
 
-  /* Follow the Superkey mode when App reads the capabilities again, as after a firmware update */
+  /* Follow the Superkey mode and the battery percentage key when App reads the capabilities again, as after a firmware update */
   useEffect(() => {
     setSuperkeyMode(uniqueSuperkeysMode(uniqueSuperkeysStore.get()));
+    setBatteryPercent(Boolean(store.get("capabilities.batteryPercent")));
   }, [capabilitiesRefresh]);
 
   /* Reload the table when App reads the capabilities again and they disagree with it, or while its last load could not read the keyboard */
@@ -4197,6 +4201,7 @@ const LayoutEditor = (props: LayoutEditorProps) => {
                     holdMods={cellHoldProps.holdMods}
                     multiAction={cellMultiAction()}
                     ledCustom={cellLedCustom()}
+                    batteryPercent={batteryPercent && currentKeyIndex !== -1 && currentKeyIndex < ledIndexStart}
                   />
                 )}
                 {/* Offer the combo picker without Autoshift, since a rule output runs like a combo action. Layer hold needs v1.2.3 */}

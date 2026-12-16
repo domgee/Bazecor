@@ -759,6 +759,7 @@ describe("superkeyTapSeed", () => {
     [54372], // Swap hands while held
     [54112], // Layer Lens key
     [54114], // Hold Layer Lens
+    [17171], // Battery percentage, whose release the firmware needs from a key address
   ])("code %i is no Superkey Tap", code => {
     expect(superkeyTapSeed(code)).toBeNull();
   });
