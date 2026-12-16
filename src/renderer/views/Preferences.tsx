@@ -16,7 +16,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ipcRenderer } from "electron";
 import { motion } from "framer-motion";
 import log from "electron-log/renderer";
@@ -68,6 +68,7 @@ import LogoLoader from "@Renderer/components/atoms/loader/LogoLoader";
 import { Neuron } from "@Renderer/types/neurons";
 import BatteryPercentSettings, {
   BatteryPercentCard,
+  BatteryPercentUpdate,
   loadBatteryPercentCard,
 } from "@Renderer/modules/Settings/BatteryPercentSettings";
 import Backup from "../../api/backup";
@@ -75,11 +76,7 @@ import { delay } from "../../api/flash/delay";
 import { readQuickTapTerm, saveQuickTapTerm } from "../../api/parsers/quickTap";
 import { readDominantTimeout, saveDominantTimeout } from "../../api/parsers/dominant";
 import { readDualFunctionGlobals, saveDualFunctionGlobals } from "../../api/parsers/dualFunction";
-import {
-  BatteryPercentSettings as BatteryPercentDraft,
-  saveBatteryPercent,
-  sameBatteryPercent,
-} from "../../api/parsers/batteryPercent";
+import { saveBatteryPercent, sameBatteryPercent } from "../../api/parsers/batteryPercent";
 import { confirmBox } from "../utils/messageBox";
 
 const store = Store.getStore();
@@ -177,6 +174,9 @@ const Preferences = (props: PreferencesProps) => {
   const [batteryPercent, setBatteryPercent] = useState<BatteryPercentCard | null>(null);
   /* Count the loads, so a reload remounts the card and resets its digit choice and preview */
   const [batteryPercentLoads, setBatteryPercentLoads] = useState(0);
+  /* True while a battery percentage draft whose save failed keeps the context open */
+  const batteryPercentKept = useRef(false);
+  const mounted = useRef(true);
 
   // Destructuring PROPS
   const {
@@ -405,87 +405,6 @@ const Preferences = (props: PreferencesProps) => {
     return localNeuronID;
   }, [state.currentDevice]);
 
-  const getWirelessPreferences = useCallback(async () => {
-    const newWireless = { ...initialWireless };
-    const hasTrueSleep = supportsTrueSleep(state.currentDevice?.device?.info?.product as string);
-    setLoading(true);
-    // Battery commands
-    if (state.currentDevice) {
-      await state.currentDevice.command("wireless.battery.left.level").then((batteryLevel: string) => {
-        newWireless.battery.LeftLevel = batteryLevel ? parseInt(batteryLevel, 10) : 100;
-      });
-      await state.currentDevice.command("wireless.battery.right.level").then((batteryLevel: string) => {
-        newWireless.battery.RightLevel = batteryLevel ? parseInt(batteryLevel, 10) : 100;
-      });
-      await state.currentDevice.command("wireless.battery.left.status").then((stateLeftStatus: string) => {
-        newWireless.battery.LeftState = stateLeftStatus ? parseInt(stateLeftStatus, 10) : 0;
-      });
-      await state.currentDevice.command("wireless.battery.right.status").then((stateRightStatus: string) => {
-        newWireless.battery.RightState = stateRightStatus ? parseInt(stateRightStatus, 10) : 0;
-      });
-      await state.currentDevice.command("wireless.battery.savingMode").then((batteryMode: string) => {
-        newWireless.battery.savingMode = parseInt(batteryMode, 10) > 0;
-      });
-
-      // Energy saving commands
-
-      await state.currentDevice.command("led.brightness.wireless").then((brightness: string) => {
-        newWireless.brightness = brightness ? parseInt(brightness, 10) : 0;
-      });
-      await state.currentDevice.command("led.brightnessUG.wireless").then((brightnessUG: string) => {
-        newWireless.brightnessUG = brightnessUG ? parseInt(brightnessUG, 10) : 0;
-      });
-      await state.currentDevice.command("led.fade").then((fade: string) => {
-        newWireless.fade = fade ? parseInt(fade, 10) : 0;
-      });
-      await state.currentDevice.command("idleleds.wireless").then((idleleds: string) => {
-        newWireless.idleleds = idleleds ? parseInt(idleleds, 10) : 0;
-      });
-      await state.currentDevice.command("idleleds.true_sleep").then((trueSleep: string) => {
-        // Boards that don't expose true sleep (Sonsei) always read as off, whatever
-        // the firmware reports — the card is hidden for them, so a stale "1" would
-        // be a setting the user can neither see nor turn back off.
-        newWireless.true_sleep = hasTrueSleep && trueSleep ? parseInt(trueSleep, 10) === 1 : false;
-      });
-      await state.currentDevice.command("idleleds.true_sleep_time").then((trueSleepTime: string) => {
-        newWireless.true_sleep_time = trueSleepTime ? parseInt(trueSleepTime, 10) : 0;
-      });
-
-      // Bluetooth commands
-
-      await state.currentDevice.command("wireless.bluetooth.infoChannel 1").then((infoChannel1: string) => {
-        newWireless.bluetooth.infoChannel1 = infoChannel1;
-      });
-      await state.currentDevice.command("wireless.bluetooth.infoChannel 2").then((infoChannel2: string) => {
-        newWireless.bluetooth.infoChannel2 = infoChannel2;
-      });
-      await state.currentDevice.command("wireless.bluetooth.infoChannel 3").then((infoChannel3: string) => {
-        newWireless.bluetooth.infoChannel3 = infoChannel3;
-      });
-      await state.currentDevice.command("wireless.bluetooth.infoChannel 4").then((infoChannel4: string) => {
-        newWireless.bluetooth.infoChannel4 = infoChannel4;
-      });
-      await state.currentDevice.command("wireless.bluetooth.infoChannel 5").then((infoChannel5: string) => {
-        newWireless.bluetooth.infoChannel5 = infoChannel5;
-      });
-      await state.currentDevice.command("wireless.bluetooth.deviceName").then((bluetoothState: string) => {
-        newWireless.bluetooth.deviceName = bluetoothState;
-      });
-
-      // rf commands
-
-      await state.currentDevice.command("wireless.rf.channelHop").then((rfChannelHop: string) => {
-        newWireless.rf.channelHop = rfChannelHop ? parseInt(rfChannelHop, 10) : 0;
-      });
-      await state.currentDevice.command("wireless.rf.power").then((rfPower: string) => {
-        newWireless.rf.power = rfPower ? parseInt(rfPower, 10) : 0;
-      });
-    }
-
-    setWireless(newWireless);
-    setLoading(false);
-  }, [setLoading, state.currentDevice]);
-
   const loadBatteryPercent = useCallback(async () => {
     if (!state.currentDevice || !store.get("capabilities.batteryPercent")) {
       setBatteryPercent(null);
@@ -497,6 +416,95 @@ const Preferences = (props: PreferencesProps) => {
     setBatteryPercent(card);
     setBatteryPercentLoads(loads => loads + 1);
   }, [state.currentDevice]);
+
+  /* Load the battery percentage card before the loading flag clears, so nothing is editable while its reads run */
+  const getWirelessPreferences = useCallback(
+    async (loadCard?: () => Promise<void>) => {
+      const newWireless = { ...initialWireless };
+      const hasTrueSleep = supportsTrueSleep(state.currentDevice?.device?.info?.product as string);
+      setLoading(true);
+      // Battery commands
+      if (state.currentDevice) {
+        await state.currentDevice.command("wireless.battery.left.level").then((batteryLevel: string) => {
+          newWireless.battery.LeftLevel = batteryLevel ? parseInt(batteryLevel, 10) : 100;
+        });
+        await state.currentDevice.command("wireless.battery.right.level").then((batteryLevel: string) => {
+          newWireless.battery.RightLevel = batteryLevel ? parseInt(batteryLevel, 10) : 100;
+        });
+        await state.currentDevice.command("wireless.battery.left.status").then((stateLeftStatus: string) => {
+          newWireless.battery.LeftState = stateLeftStatus ? parseInt(stateLeftStatus, 10) : 0;
+        });
+        await state.currentDevice.command("wireless.battery.right.status").then((stateRightStatus: string) => {
+          newWireless.battery.RightState = stateRightStatus ? parseInt(stateRightStatus, 10) : 0;
+        });
+        await state.currentDevice.command("wireless.battery.savingMode").then((batteryMode: string) => {
+          newWireless.battery.savingMode = parseInt(batteryMode, 10) > 0;
+        });
+
+        // Energy saving commands
+
+        await state.currentDevice.command("led.brightness.wireless").then((brightness: string) => {
+          newWireless.brightness = brightness ? parseInt(brightness, 10) : 0;
+        });
+        await state.currentDevice.command("led.brightnessUG.wireless").then((brightnessUG: string) => {
+          newWireless.brightnessUG = brightnessUG ? parseInt(brightnessUG, 10) : 0;
+        });
+        await state.currentDevice.command("led.fade").then((fade: string) => {
+          newWireless.fade = fade ? parseInt(fade, 10) : 0;
+        });
+        await state.currentDevice.command("idleleds.wireless").then((idleleds: string) => {
+          newWireless.idleleds = idleleds ? parseInt(idleleds, 10) : 0;
+        });
+        await state.currentDevice.command("idleleds.true_sleep").then((trueSleep: string) => {
+          // Boards that don't expose true sleep (Sonsei) always read as off, whatever
+          // the firmware reports — the card is hidden for them, so a stale "1" would
+          // be a setting the user can neither see nor turn back off.
+          newWireless.true_sleep = hasTrueSleep && trueSleep ? parseInt(trueSleep, 10) === 1 : false;
+        });
+        await state.currentDevice.command("idleleds.true_sleep_time").then((trueSleepTime: string) => {
+          newWireless.true_sleep_time = trueSleepTime ? parseInt(trueSleepTime, 10) : 0;
+        });
+
+        // Bluetooth commands
+
+        await state.currentDevice.command("wireless.bluetooth.infoChannel 1").then((infoChannel1: string) => {
+          newWireless.bluetooth.infoChannel1 = infoChannel1;
+        });
+        await state.currentDevice.command("wireless.bluetooth.infoChannel 2").then((infoChannel2: string) => {
+          newWireless.bluetooth.infoChannel2 = infoChannel2;
+        });
+        await state.currentDevice.command("wireless.bluetooth.infoChannel 3").then((infoChannel3: string) => {
+          newWireless.bluetooth.infoChannel3 = infoChannel3;
+        });
+        await state.currentDevice.command("wireless.bluetooth.infoChannel 4").then((infoChannel4: string) => {
+          newWireless.bluetooth.infoChannel4 = infoChannel4;
+        });
+        await state.currentDevice.command("wireless.bluetooth.infoChannel 5").then((infoChannel5: string) => {
+          newWireless.bluetooth.infoChannel5 = infoChannel5;
+        });
+        await state.currentDevice.command("wireless.bluetooth.deviceName").then((bluetoothState: string) => {
+          newWireless.bluetooth.deviceName = bluetoothState;
+        });
+
+        // rf commands
+
+        await state.currentDevice.command("wireless.rf.channelHop").then((rfChannelHop: string) => {
+          newWireless.rf.channelHop = rfChannelHop ? parseInt(rfChannelHop, 10) : 0;
+        });
+        await state.currentDevice.command("wireless.rf.power").then((rfPower: string) => {
+          newWireless.rf.power = rfPower ? parseInt(rfPower, 10) : 0;
+        });
+      }
+
+      if (loadCard) {
+        await loadCard();
+      }
+
+      setWireless(newWireless);
+      setLoading(false);
+    },
+    [setLoading, state.currentDevice],
+  );
 
   const saveKeymapChanges = async () => {
     if (state.currentDevice) {
@@ -587,12 +595,10 @@ const Preferences = (props: PreferencesProps) => {
     if (state.currentDevice.device.info.keyboardType === "wireless" || state.currentDevice.device.wireless) {
       log.info("setting wireless");
       setWireless(initialWireless);
-      await getWirelessPreferences();
-
-      if (!keepBatteryPercent) {
-        await loadBatteryPercent();
-      }
+      await getWirelessPreferences(keepBatteryPercent ? undefined : loadBatteryPercent);
     }
+
+    batteryPercentKept.current = keepBatteryPercent;
 
     if (keepBatteryPercent) {
       return;
@@ -612,7 +618,8 @@ const Preferences = (props: PreferencesProps) => {
     let batteryPercentPending =
       batteryPercent !== null &&
       batteryPercent.state === "ready" &&
-      !sameBatteryPercent(batteryPercent.draft, batteryPercent.saved);
+      (batteryPercent.saved === null || !sameBatteryPercent(batteryPercent.draft, batteryPercent.saved));
+    let batteryPercentWriteFailed = false;
 
     try {
       await saveKeymapChanges();
@@ -658,6 +665,7 @@ const Preferences = (props: PreferencesProps) => {
           await saveBatteryPercent(state.currentDevice, batteryPercent.draft, batteryPercent.saved);
           batteryPercentPending = false;
         } catch (error) {
+          batteryPercentWriteFailed = true;
           firstSaveError = firstSaveError ?? error;
         }
       }
@@ -700,12 +708,20 @@ const Preferences = (props: PreferencesProps) => {
         },
       );
     }
-    await reloadContext(batteryPercentPending);
+    /* Keep the draft only while the page is open, since the navigation dialog saves and leaves the page before the save ends */
+    const keepBatteryPercent = batteryPercentPending && mounted.current;
+    await reloadContext(keepBatteryPercent);
+
+    /* Forget the baseline after a failed write, since the keyboard may hold the new value, so the next save always writes */
+    if (keepBatteryPercent && batteryPercentWriteFailed) {
+      setBatteryPercent(card => (card !== null && card.state === "ready" ? { ...card, saved: null } : card));
+    }
+
     setLoading(false);
   };
 
-  const updateBatteryPercent = (draft: BatteryPercentDraft) => {
-    setBatteryPercent(card => (card !== null && card.state === "ready" ? { ...card, draft } : card));
+  const updateBatteryPercent = (update: BatteryPercentUpdate) => {
+    setBatteryPercent(card => (card !== null && card.state === "ready" ? { ...card, ...update } : card));
 
     if (!modified) {
       startContext();
@@ -848,14 +864,30 @@ const Preferences = (props: PreferencesProps) => {
 
   // USE EFFECTS!!!
 
+  const cancelContextRef = useRef(cancelContext);
+  cancelContextRef.current = cancelContext;
+
+  /* Close a context that a kept battery percentage draft holds open, so no modified state outlives the page */
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+
+      if (batteryPercentKept.current) {
+        batteryPercentKept.current = false;
+        cancelContextRef.current();
+      }
+    };
+  }, []);
+
   useEffect(() => {
     const init = async () => {
       setLoading(true);
       updateAutoUpdate(undefined);
       const NID = await getNeuronData();
       if (connected && (state.currentDevice.device.info.keyboardType === "wireless" || state.currentDevice.device.wireless)) {
-        await getWirelessPreferences();
-        await loadBatteryPercent();
+        await getWirelessPreferences(loadBatteryPercent);
       }
 
       const devTools = await ipcRenderer.invoke("is-devtools-opened");

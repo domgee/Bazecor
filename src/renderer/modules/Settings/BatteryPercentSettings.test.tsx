@@ -6,7 +6,7 @@ import Light from "@Renderer/theme/LightTheme";
 import { i18n } from "@Renderer/i18n";
 import Preferences from "@Renderer/views/Preferences";
 import BatteryPercentSettings, { BatteryPercentCard, loadBatteryPercentCard } from "./BatteryPercentSettings";
-import { BatteryPercentSettings as Settings, positionToLed } from "../../../api/parsers/batteryPercent";
+import { BatteryPercentSettings as Settings } from "../../../api/parsers/batteryPercent";
 
 const mocks = vi.hoisted(() => ({
   /* Preferences reads the neurons when its module loads */
@@ -114,11 +114,22 @@ interface TestKeymapProps {
   onKeySelect: (event: React.MouseEvent<Element>) => void;
 }
 
+const XX = 255;
+
+/* Copy the Sonsei Keymap's led_map, so the preview is checked against the component and not against positionToLed */
+const LED_MAP = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+  [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35],
+  [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47],
+  [48, 49, 50, 51, XX, XX, XX, XX, 52, 53, 54, 55],
+];
+
 /* Draw every position as a button that carries its label and preview color, as the Sonsei keymap does */
 const TestKeymap = ({ keymap, colormap, palette, onKeySelect }: TestKeymapProps) => (
   <div>
     {keymap.map((key, position) => {
-      const led = positionToLed(position);
+      const led = LED_MAP[Math.floor(position / 12)][position % 12];
 
       return (
         <button
@@ -127,7 +138,7 @@ const TestKeymap = ({ keymap, colormap, palette, onKeySelect }: TestKeymapProps)
           type="button"
           aria-label={`key ${position}`}
           data-key-index={position}
-          data-color={led === null ? "" : palette[colormap[led]]?.rgb}
+          data-color={led === XX ? "" : palette[colormap[led]]?.rgb}
           onClick={onKeySelect}
         >
           {key.label}
@@ -143,6 +154,11 @@ interface TestDevice {
   battery: string;
   acceptWrites: boolean;
   writes: string[];
+  reads: string[];
+  /* Replies served before the regular ones, per command, to model one rejected read */
+  firstReplies: Record<string, string[]>;
+  /* Hold the next battery.percent write until the test resolves it */
+  holdWrite: Promise<void> | null;
   noCacheCommand: (cmd: string, ...args: string[]) => Promise<unknown>;
 }
 
@@ -153,11 +169,28 @@ const createDevice = (overrides: Partial<TestDevice> = {}): TestDevice => {
     battery: "77",
     acceptWrites: true,
     writes: [],
+    reads: [],
+    firstReplies: {},
+    holdWrite: null,
     noCacheCommand: async (cmd: string, ...args: string[]) => {
+      if (args.length === 0) {
+        device.reads.push(cmd);
+
+        const queued = device.firstReplies[cmd];
+
+        if (queued !== undefined && queued.length > 0) {
+          return queued.shift();
+        }
+      }
+
       if (cmd === "battery.percent") {
         if (args.length > 0) {
           const [sent] = args;
           device.writes.push(sent);
+
+          if (device.holdWrite !== null) {
+            await device.holdWrite;
+          }
 
           if (device.acceptWrites) {
             device.stored = sent;
@@ -192,20 +225,26 @@ const paletteButtons = (section: string) =>
 
 const offSwitch = () => screen.getByRole("switch");
 
-/* Hold the card's state, as Preferences does */
+/* Hold the card's state, as Preferences does. Hide and show the card as a tab switch does */
 const TestCard = ({ initial, onChange }: { initial: BatteryPercentCard; onChange?: (draft: Settings) => void }) => {
   const [card, setCard] = useState(initial);
+  const [shown, setShown] = useState(true);
 
   return (
     <ThemeProvider theme={Light}>
-      <BatteryPercentSettings
-        card={card}
-        keymapComponent={TestKeymap}
-        onChange={draft => {
-          onChange?.(draft);
-          setCard(current => (current.state === "ready" ? { ...current, draft } : current));
-        }}
-      />
+      <button type="button" onClick={() => setShown(!shown)}>
+        Switch tab
+      </button>
+      {shown ? (
+        <BatteryPercentSettings
+          card={card}
+          keymapComponent={TestKeymap}
+          onChange={update => {
+            onChange?.(update.draft);
+            setCard(current => (current.state === "ready" ? { ...current, ...update } : current));
+          }}
+        />
+      ) : null}
     </ThemeProvider>
   );
 };
@@ -253,6 +292,32 @@ describe("loadBatteryPercentCard", () => {
 
     expect([empty, invalid].map(card => (card.state === "ready" ? card.battery : "error"))).toEqual([null, null]);
   });
+
+  test("RejectedReplyThenValidReply_ReadsAgainAndUsesTheSecond", async () => {
+    const device = createDevice({ firstReplies: { "battery.percent": ["error"], palette: ["1 2 3"] } });
+
+    const card = await loadBatteryPercentCard(device);
+
+    // The second uncached read leaves the keyboard's latest reply in the Device cache instead of the rejected one
+    expect(card.state).toBe("ready");
+    expect(device.reads).toEqual(["battery.percent", "battery.percent", "palette", "palette", "wireless.battery.left.level"]);
+  });
+
+  test("RejectedTwice_ErrorCardAfterOneRetry", async () => {
+    const device = createDevice({ firstReplies: { palette: ["", ""] } });
+
+    const card = await loadBatteryPercentCard(device);
+
+    expect(card).toEqual({ state: "error" });
+    expect(device.reads).toEqual(["battery.percent", "palette", "palette"]);
+  });
+
+  test("ReadableSettingsWithBackground_LastBackgroundIsThatColor", async () => {
+    const off = await loadBatteryPercentCard(createDevice());
+    const colored = await loadBatteryPercentCard(createDevice({ stored: "10 1 2 3 4 5 6 7 8 9 8 5 2 12" }));
+
+    expect([off, colored].map(card => (card.state === "ready" ? card.lastBackground : "error"))).toEqual([0, 12]);
+  });
 });
 
 describe("BatteryPercentSettings card", () => {
@@ -282,6 +347,27 @@ describe("BatteryPercentSettings card", () => {
     // 50% lights digit 5 in the tens color 8 and digit 0 (position 10) in the ones color 5
     expect(screen.getByLabelText("key 5").getAttribute("data-color")).toBe(colorOf(8));
     expect(screen.getByLabelText("key 10").getAttribute("data-color")).toBe(colorOf(5));
+  });
+
+  test("HundredPercentWithDigit1OnAThumbKey_TensOnThumbAndBothOnDigit0", async () => {
+    await renderCard(createDevice({ stored: "10 56 2 3 4 5 6 7 8 9 8 5 2 16" }));
+
+    fireEvent.change(screen.getByLabelText(texts.previewLevel), { target: { value: "100" } });
+
+    // Position 56 is the first right thumb key, LED 52
+    expect(screen.getByLabelText("key 56").getAttribute("data-color")).toBe(colorOf(8));
+    expect(screen.getByLabelText("key 10").getAttribute("data-color")).toBe(colorOf(2));
+    expect(screen.getByLabelText("key 1").getAttribute("data-color")).toBe(colorOf(16));
+  });
+
+  test("EmptyOrNonNumericPreviewField_KeepsTheLastValidLevel", async () => {
+    await renderCard(createDevice());
+
+    fireEvent.change(screen.getByLabelText(texts.previewLevel), { target: { value: "" } });
+
+    // 77% stays shown, digit 7 in the both color 2
+    expect(screen.getByLabelText("key 7").getAttribute("data-color")).toBe(colorOf(2));
+    expect(screen.getByLabelText("key 5").getAttribute("data-color")).toBe(colorOf(16));
   });
 
   test("AssignedKeys_LabelledWithTheirDigit", async () => {
@@ -349,6 +435,19 @@ describe("BatteryPercentSettings card", () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ background: 12 }));
   });
 
+  test("TabSwitchAfterPickingAColor_OffToggleStillBringsItBack", async () => {
+    const onChange = vi.fn();
+    await renderCard(createDevice(), onChange);
+
+    fireEvent.click(paletteButtons("background")[9]);
+    fireEvent.click(offSwitch());
+    fireEvent.click(screen.getByText("Switch tab"));
+    fireEvent.click(screen.getByText("Switch tab"));
+    fireEvent.click(offSwitch());
+
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ background: 9 }));
+  });
+
   test("PaletteColorWhileOff_TurnsOffOff", async () => {
     const onChange = vi.fn();
     await renderCard(createDevice(), onChange);
@@ -377,6 +476,26 @@ describe("BatteryPercentSettings card", () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tens: 3, ones: 6, both: 9, background: 16 }));
   });
 
+  test("BackgroundSlotWithTheSameRgbAsADigitSlot_Warns", async () => {
+    // Slot 3 holds the same color as the tens slot 8
+    const palette = PALETTE.split(" ");
+    palette.splice(9, 3, "9", "0", "0");
+    await renderCard(createDevice({ palette: palette.join(" ") }));
+
+    fireEvent.click(paletteButtons("background")[3]);
+
+    expect(screen.getByText(texts.backgroundClash)).not.toBeNull();
+  });
+
+  test("OffWithABlackDigitColor_Warns", async () => {
+    // Slot 2, the both color, is black like Off
+    const palette = PALETTE.split(" ");
+    palette.splice(6, 3, "0", "0", "0");
+    await renderCard(createDevice({ palette: palette.join(" ") }));
+
+    expect(screen.getByText(texts.backgroundClash)).not.toBeNull();
+  });
+
   test("BackgroundEqualToADigitColor_Warns", async () => {
     await renderCard(createDevice());
 
@@ -391,15 +510,30 @@ describe("BatteryPercentSettings card", () => {
 describe("BatteryPercentSettings in Preferences", () => {
   let device: TestDevice;
   let cancelContext: ReturnType<typeof vi.fn>;
+  let failKeymapWrite: boolean;
+  /* The order of the card's reads and the loading flag */
+  let events: string[];
 
   beforeEach(() => {
     device = createDevice();
+    failKeymapWrite = false;
+    events = [];
     mocks.toastError.mockClear();
     mocks.storeValues["capabilities.batteryPercent"] = true;
     mocks.device = {
       type: "serial",
-      command: async () => "",
-      noCacheCommand: (cmd: string, ...args: string[]) => device.noCacheCommand(cmd, ...args),
+      command: async (cmd: string, ...args: string[]) => {
+        if (failKeymapWrite && cmd === "keymap.onlyCustom" && args.length > 0) {
+          throw new Error("keymap.onlyCustom failed");
+        }
+
+        return "";
+      },
+      noCacheCommand: (cmd: string, ...args: string[]) => {
+        events.push(cmd);
+
+        return device.noCacheCommand(cmd, ...args);
+      },
       device: {
         info: { keyboardType: "wireless", product: "Sonsei", displayName: "Sonsei" },
         wireless: true,
@@ -423,7 +557,7 @@ describe("BatteryPercentSettings in Preferences", () => {
           cancelContext={cancelContext}
           toggleDarkMode={vi.fn()}
           toggleBackup={vi.fn()}
-          setLoading={vi.fn()}
+          setLoading={(loading: boolean) => events.push(`loading ${loading}`)}
           saveButtonRef={React.createRef()}
           discardChangesButtonRef={React.createRef()}
         />
@@ -440,6 +574,16 @@ describe("BatteryPercentSettings in Preferences", () => {
       fireEvent.click(element);
     });
   };
+
+  test("Load_LoadingStaysOnUntilTheCardIsRead", async () => {
+    await renderLoadedPreferences();
+
+    const lastCardRead = events.lastIndexOf("wireless.battery.left.level");
+    const firstLoadingOff = events.indexOf("loading false");
+
+    expect(lastCardRead).toBeGreaterThanOrEqual(0);
+    expect(firstLoadingOff).toBeGreaterThan(lastCardRead);
+  });
 
   test("UnchangedSave_SendsNoBatteryPercentWrite", async () => {
     await renderLoadedPreferences();
@@ -482,6 +626,81 @@ describe("BatteryPercentSettings in Preferences", () => {
     expect(device.writes).toEqual(["10 1 2 3 4 5 6 7 8 9 8 5 2 0", "10 1 2 3 4 5 6 7 8 9 8 5 2 0"]);
     expect(device.stored).toBe("10 1 2 3 4 5 6 7 8 9 8 5 2 0");
     await waitFor(() => expect(screen.getByTestId("in-context").textContent).toBe("false"));
+  });
+
+  test("FailedVerificationThenDraftBackToTheOldValue_SaveStillWrites", async () => {
+    await renderLoadedPreferences();
+    await click(offSwitch());
+    device.acceptWrites = false;
+    await click(screen.getByText("Save"));
+    device.acceptWrites = true;
+
+    await click(offSwitch());
+    await click(screen.getByText("Save"));
+
+    // The keyboard may hold the failed value, so the old value is written too
+    expect(device.writes).toEqual(["10 1 2 3 4 5 6 7 8 9 8 5 2 0", SETTINGS]);
+    await waitFor(() => expect(screen.getByTestId("in-context").textContent).toBe("false"));
+  });
+
+  test("FailedVerificationThenLeavingThePage_CancelsTheContext", async () => {
+    const { unmount } = renderPreferences();
+    await screen.findByRole("switch");
+    await click(offSwitch());
+    device.acceptWrites = false;
+    await click(screen.getByText("Save"));
+
+    expect(cancelContext).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(cancelContext).toHaveBeenCalledTimes(1);
+  });
+
+  test("NavigationSaveThatFailsAfterLeaving_CancelsTheContext", async () => {
+    const rendered = renderPreferences();
+    await screen.findByRole("switch");
+    await click(offSwitch());
+    device.acceptWrites = false;
+    let releaseWrite: () => void = () => undefined;
+    device.holdWrite = new Promise(resolve => {
+      releaseWrite = resolve;
+    });
+
+    // Save and leave without waiting, as the navigation dialog does
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(device.writes).toHaveLength(1));
+    rendered.unmount();
+    releaseWrite();
+
+    await waitFor(() => expect(cancelContext).toHaveBeenCalled());
+    expect(mocks.toastError).toHaveBeenCalled();
+  });
+
+  test("OtherSaveStepFailsWithAChangedCard_NoWriteDraftAndContextKept", async () => {
+    await renderLoadedPreferences();
+    await click(offSwitch());
+    failKeymapWrite = true;
+
+    await click(screen.getByText("Save"));
+
+    expect(mocks.toastError).toHaveBeenCalled();
+    expect(device.writes).toEqual([]);
+    expect(offSwitch().getAttribute("data-state")).toBe("unchecked");
+    expect(screen.getByTestId("in-context").textContent).toBe("true");
+    expect(cancelContext).not.toHaveBeenCalled();
+  });
+
+  test("OtherSaveStepFailsWithAnUnchangedCard_ContextReset", async () => {
+    await renderLoadedPreferences();
+    failKeymapWrite = true;
+
+    await click(screen.getByText("Save"));
+
+    expect(mocks.toastError).toHaveBeenCalled();
+    expect(device.writes).toEqual([]);
+    await waitFor(() => expect(cancelContext).toHaveBeenCalled());
+    expect(screen.getByTestId("in-context").textContent).toBe("false");
   });
 
   test("Cancel_ReloadsTheKeyboardSettings", async () => {
