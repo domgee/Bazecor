@@ -4,6 +4,7 @@ import {
   COMBO_STATE_COMMAND,
   ComboHoldDevice,
   comboWindowMin,
+  formatChordGap,
   hasComboHoldCommand,
   parseComboChordDiag,
   parseComboHoldTime,
@@ -159,5 +160,13 @@ describe("keyboard I/O", () => {
 
     expect(noCacheCommand.mock.calls).toEqual([[COMBO_HOLD_COMMAND]]);
     await expect(saveComboHoldTime(fakeDevice({ [COMBO_HOLD_COMMAND]: "" }).device, -1)).rejects.toThrow("Could not read");
+  });
+
+  test("formatChordGap shows µs with a thousands separator below 10 ms and ms with one decimal from there", () => {
+    expect(formatChordGap(0)).toBe("0 µs");
+    expect(formatChordGap(850)).toBe("850 µs");
+    expect(formatChordGap(9999)).toBe("9,999 µs");
+    expect(formatChordGap(10000)).toBe("10.0 ms");
+    expect(formatChordGap(123456)).toBe("123.5 ms");
   });
 });

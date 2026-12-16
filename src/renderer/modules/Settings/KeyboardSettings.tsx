@@ -21,7 +21,7 @@ import Styled from "styled-components";
 // Custom components
 import { Card, CardContent, CardHeader, CardTitle } from "@Renderer/components/atoms/Card";
 import { KBDataPref } from "@Renderer/types/preferences";
-import { MAX_COMBO_IDLE_TIME, MAX_COMBO_WINDOW, MIN_COMBO_WINDOW } from "@Renderer/types/combos";
+import { MAX_COMBO_HOLD_TIME, MAX_COMBO_IDLE_TIME, MAX_COMBO_WINDOW, MIN_COMBO_HOLD_TIME } from "@Renderer/types/combos";
 import {
   IconTypo,
   IconMouse,
@@ -34,6 +34,7 @@ import { Slider } from "@Renderer/components/atoms/slider";
 import { Switch } from "@Renderer/components/atoms/Switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@Renderer/components/atoms/Select";
 import Heading from "@Renderer/components/atoms/Heading";
+import { Button } from "@Renderer/components/atoms/Button";
 import Store from "@Renderer/utils/Store";
 
 // Assets
@@ -48,6 +49,7 @@ import {
   NEUTRALIZER_OPTIONS,
 } from "../../../api/parsers/dualFunction";
 import { DOMINANT_TIMEOUT_MAX, DOMINANT_TIMEOUT_MIN } from "../../../api/parsers/dominant";
+import { ComboChordDiag, comboWindowMin, formatChordGap } from "../../../api/parsers/comboHold";
 
 const Styles = Styled.div`
 
@@ -204,10 +206,13 @@ interface KeyboardSettingsProps {
   kbData: KBDataPref;
   setKbData: (data: KBDataPref) => void;
   connected: boolean;
+  /** The last chord, or "unread" before it loads. Null when it could not be read. */
+  comboChord?: ComboChordDiag | null | "unread";
+  onRefreshComboChord?: () => void;
 }
 
 function KeyboardSettings(props: KeyboardSettingsProps) {
-  const { kbData, setKbData, connected } = props;
+  const { kbData, setKbData, connected, comboChord = "unread", onRefreshComboChord } = props;
   const [localKBData, setLocalKBData] = useState(kbData);
   const store = Store.getStore();
   const sk20Raw = store.get("capabilities.sk20");
@@ -216,6 +221,7 @@ function KeyboardSettings(props: KeyboardSettingsProps) {
   // Firmware older than the one that ships these features doesn't know their commands
   const autoshift = Boolean(store.get("capabilities.autoshift"));
   const combos = Boolean(store.get("capabilities.combos"));
+  const comboHold = Boolean(store.get("capabilities.comboHold"));
   const capsword = Boolean(store.get("capabilities.capsword"));
   const quickTap = Boolean(store.get("capabilities.quickTap"));
   const dominantLayer = Boolean(store.get("capabilities.dominantLayer"));
@@ -342,6 +348,11 @@ function KeyboardSettings(props: KeyboardSettingsProps) {
     setKbData({ ...localKBData, combosIdleTime: value[0] });
   };
 
+  const setCombosHoldTime = (value: number[]) => {
+    setLocalKBData(data => ({ ...data, combosHoldTime: value[0] }));
+    setKbData({ ...localKBData, combosHoldTime: value[0] });
+  };
+
   const setCapswordTimeout = (value: number[]) => {
     setLocalKBData(data => ({ ...data, capswordTimeout: value[0] }));
     setKbData({ ...localKBData, capswordTimeout: value[0] });
@@ -408,11 +419,24 @@ function KeyboardSettings(props: KeyboardSettingsProps) {
     capswordTimeout,
     combosWindow,
     combosIdleTime,
+    combosHoldTime,
     mouseSpeed,
     mouseAccelSpeed,
     mouseWheelSpeed,
     mouseSpeedLimit,
   } = localKBData;
+
+  const chordStrings = i18n.keyboardSettings.combos;
+  let lastChordText = chordStrings.lastChordUnread;
+
+  if (comboChord !== null && comboChord !== "unread") {
+    lastChordText =
+      comboChord.chords === 0
+        ? chordStrings.lastChordNone
+        : chordStrings.lastChordLine
+            .replace("{0}", formatChordGap(comboChord.gapUs))
+            .replace("{1}", comboChord.sameScan ? chordStrings.yes : chordStrings.no);
+  }
 
   const mSpeed = (
     <div className="w-full flex gap-2">
@@ -1168,9 +1192,9 @@ function KeyboardSettings(props: KeyboardSettingsProps) {
                       {/* Bounds mirror CombosDygma::MIN/MAX_MATCH_WINDOW_MS; the
                        * firmware clamps anything outside them anyway. */}
                       <Slider
-                        min={MIN_COMBO_WINDOW}
+                        min={comboWindowMin(comboHold)}
                         max={MAX_COMBO_WINDOW}
-                        step={5}
+                        step={comboHold ? 1 : 5}
                         value={[combosWindow]}
                         onValueChange={setCombosWindow}
                       />
@@ -1221,6 +1245,75 @@ function KeyboardSettings(props: KeyboardSettingsProps) {
                     </div>
                   </div>
                 </div>
+                {comboHold && (
+                  <div className="w-full">
+                    <div className="w-full flex gap-2">
+                      <div className="w-full">
+                        <Heading headingLevel={3} renderAs="paragraph-sm" className="flex items-center gap-2">
+                          {i18n.keyboardSettings.combos.holdTime}
+                          <TooltipProvider delayDuration={200}>
+                            <Tooltip>
+                              <TooltipTrigger className="[&_svg]:text-purple-100 [&_svg]:dark:text-purple-200">
+                                <IconInformation />
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-xs">{i18n.keyboardSettings.combos.holdTimeTip}</TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        </Heading>
+                      </div>
+                      <div className="flex items-center text-right">
+                        {/* Show the failed read instead of a slider, so a save never writes a guessed hold time */}
+                        {combosHoldTime < 0 ? (
+                          <span className="tagsfix">{i18n.keyboardSettings.combos.holdTimeReadError}</span>
+                        ) : (
+                          <span className="tagsfix whitespace-nowrap">{`${combosHoldTime} ms`}</span>
+                        )}
+                      </div>
+                    </div>
+                    {combosHoldTime >= 0 && (
+                      <div className="w-full flex gap-2">
+                        <div className="flex max-w-12 p-0 text-center items-center">
+                          <span className="tagsfix">Shorter</span>
+                        </div>
+                        <div className="w-full flex items-center p-0">
+                          <Slider
+                            min={MIN_COMBO_HOLD_TIME}
+                            max={MAX_COMBO_HOLD_TIME}
+                            step={10}
+                            value={[combosHoldTime]}
+                            onValueChange={setCombosHoldTime}
+                          />
+                        </div>
+                        <div className="flex max-w-12 p-0 text-center items-center">
+                          <span className="tagsfix">Longer</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {comboHold && (
+                  <div className="w-full flex items-center gap-2">
+                    <div className="w-full">
+                      <Heading headingLevel={3} renderAs="paragraph-sm" className="flex items-center gap-2">
+                        {i18n.keyboardSettings.combos.lastChord}
+                        <TooltipProvider delayDuration={200}>
+                          <Tooltip>
+                            <TooltipTrigger className="[&_svg]:text-purple-100 [&_svg]:dark:text-purple-200">
+                              <IconInformation />
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs">{i18n.keyboardSettings.combos.lastChordTip}</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </Heading>
+                      <p className="text-ssm text-gray-400 dark:text-gray-300 m-0">{lastChordText}</p>
+                    </div>
+                    {onRefreshComboChord && (
+                      <Button variant="outline" size="sm" onClick={onRefreshComboChord}>
+                        {i18n.keyboardSettings.combos.refresh}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

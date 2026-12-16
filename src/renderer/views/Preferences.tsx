@@ -75,6 +75,7 @@ import Backup from "../../api/backup";
 import { delay } from "../../api/flash/delay";
 import { readQuickTapTerm, saveQuickTapTerm } from "../../api/parsers/quickTap";
 import { readDominantTimeout, saveDominantTimeout } from "../../api/parsers/dominant";
+import { ComboChordDiag, readComboChordDiag, readComboHoldTime, saveComboHoldTime } from "../../api/parsers/comboHold";
 import { readDualFunctionGlobals, saveDualFunctionGlobals } from "../../api/parsers/dualFunction";
 import { saveBatteryPercent, sameBatteryPercent } from "../../api/parsers/batteryPercent";
 import { confirmBox } from "../utils/messageBox";
@@ -140,6 +141,7 @@ const initialKBData: KBDataPref = {
   capswordTimeout: 5000,
   combosWindow: DEFAULT_COMBO_WINDOW,
   combosIdleTime: 100,
+  combosHoldTime: -1,
   mouseSpeed: 1,
   mouseSpeedDelay: 2,
   mouseAccelSpeed: 1,
@@ -176,6 +178,8 @@ const Preferences = (props: PreferencesProps) => {
   const [batteryPercentLoads, setBatteryPercentLoads] = useState(0);
   /* True while a battery percentage draft whose save failed keeps the context open */
   const batteryPercentKept = useRef(false);
+  /* The last chord, kept out of kbData so a refresh never marks the page modified */
+  const [comboChord, setComboChord] = useState<ComboChordDiag | null | "unread">("unread");
   const mounted = useRef(true);
 
   // Destructuring PROPS
@@ -338,8 +342,12 @@ const Preferences = (props: PreferencesProps) => {
         });
       }
 
+      /* Reset the shared initialKBData. Keep -1 on a failed read to hide the slider, so a save never writes a guessed hold time */
+      newKbData.combosHoldTime = -1;
+
       if (store.get("capabilities.combos")) {
-        await state.currentDevice.command("combos.window").then((window: string) => {
+        /* Read uncached, since a restore caches the value sent and older firmware clamps a 1 ms window to 5 */
+        await state.currentDevice.noCacheCommand("combos.window").then((window: string) => {
           log.info(`[Combos] focus combos.window ->`, JSON.stringify(window));
           if (!window) log.warn("[Combos] empty reply: this firmware does not support combos.window");
           newKbData.combosWindow = window ? parseInt(window, 10) : DEFAULT_COMBO_WINDOW;
@@ -350,6 +358,12 @@ const Preferences = (props: PreferencesProps) => {
           if (!idleTime) log.warn("[Combos] empty reply: this firmware does not support combos.idleTime");
           newKbData.combosIdleTime = idleTime ? parseInt(idleTime, 10) : 100;
         });
+
+        if (store.get("capabilities.comboHold")) {
+          const holdTime = await readComboHoldTime(state.currentDevice);
+          log.info("[Combos] read hold time ->", holdTime);
+          newKbData.combosHoldTime = holdTime ?? -1;
+        }
       }
 
       // Read here rather than at module load: it changes when the keyboard (or its firmware) does
@@ -403,6 +417,15 @@ const Preferences = (props: PreferencesProps) => {
       }));
     }
     return localNeuronID;
+  }, [state.currentDevice]);
+
+  const loadComboChord = useCallback(async () => {
+    if (!state.currentDevice || !store.get("capabilities.combos") || !store.get("capabilities.comboHold")) {
+      setComboChord("unread");
+      return;
+    }
+
+    setComboChord(await readComboChordDiag(state.currentDevice));
   }, [state.currentDevice]);
 
   const loadBatteryPercent = useCallback(async () => {
@@ -594,6 +617,7 @@ const Preferences = (props: PreferencesProps) => {
     setPreferencesState(initialPreferences);
     setKbData(initialKBData);
     await getNeuronData();
+    await loadComboChord();
     if (state.currentDevice.device.info.keyboardType === "wireless" || state.currentDevice.device.wireless) {
       log.info("setting wireless");
       setWireless(initialWireless);
@@ -653,6 +677,16 @@ const Preferences = (props: PreferencesProps) => {
 
         try {
           await saveDominantTimeout(state.currentDevice, kbData.dominantTimeout);
+        } catch (error) {
+          firstSaveError = firstSaveError ?? error;
+        }
+      }
+
+      if (store.get("capabilities.combos") && store.get("capabilities.comboHold")) {
+        log.info(`[Combos] saving hold time=${kbData.combosHoldTime}`);
+
+        try {
+          await saveComboHoldTime(state.currentDevice, kbData.combosHoldTime);
         } catch (error) {
           firstSaveError = firstSaveError ?? error;
         }
@@ -886,6 +920,8 @@ const Preferences = (props: PreferencesProps) => {
       setLoading(true);
       updateAutoUpdate(undefined);
       const NID = await getNeuronData();
+      await loadComboChord();
+
       if (connected && (state.currentDevice.device.info.keyboardType === "wireless" || state.currentDevice.device.wireless)) {
         await getWirelessPreferences(loadBatteryPercent);
       }
@@ -1027,7 +1063,13 @@ const Preferences = (props: PreferencesProps) => {
                 <>
                   <TabsContent value="Keyboard" className="w-full">
                     <motion.div initial="hidden" animate="visible" variants={tabVariants}>
-                      <KeyboardSettings kbData={kbData} setKbData={updateKBData} connected={connected} />
+                      <KeyboardSettings
+                        kbData={kbData}
+                        setKbData={updateKBData}
+                        connected={connected}
+                        comboChord={comboChord}
+                        onRefreshComboChord={loadComboChord}
+                      />
                       <AdvancedSettings
                         connected={connected}
                         defaultLayer={defaultLayer}

@@ -100,6 +100,17 @@ export const parseComboChordDiag = (raw: unknown): ComboChordDiag | null => {
   return { chords: values[CHORDS_FIELD], gapUs: values[GAP_FIELD], sameScan: sameScan === 1 };
 };
 
+const GAP_MS_FROM_US = 10000;
+
+/** Return the chord gap as µs with a thousands separator, or as ms with one decimal from 10 ms. */
+export const formatChordGap = (gapUs: number): string => {
+  if (gapUs < GAP_MS_FROM_US) {
+    return `${gapUs.toLocaleString("en-US")} µs`;
+  }
+
+  return `${(gapUs / 1000).toFixed(1)} ms`;
+};
+
 /* ------------------------------------------------------------------------ */
 /* Keyboard I/O                                                             */
 /* ------------------------------------------------------------------------ */

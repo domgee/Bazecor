@@ -64,6 +64,8 @@ export interface KBDataPref {
   combosWindow: number;
   /** How long the keyboard must be idle before a combo can start, in ms. 0 = off. */
   combosIdleTime: number;
+  /** Hold time of must hold combos in ms. -1 = not read, which means the read failed when capabilities.comboHold is true. */
+  combosHoldTime: number;
   mouseSpeed: number;
   mouseSpeedDelay: number;
   mouseAccelSpeed: number;

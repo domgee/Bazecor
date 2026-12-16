@@ -24,10 +24,13 @@ import { toast } from "react-toastify";
 
 import { i18n } from "@Renderer/i18n";
 import { Button } from "@Renderer/components/atoms/Button";
+import { Checkbox } from "@Renderer/components/atoms/Checkbox";
+import { Label } from "@Renderer/components/atoms/Label";
 import Heading from "@Renderer/components/atoms/Heading";
 import LogoLoader from "@Renderer/components/atoms/loader/LogoLoader";
 import ToastMessage from "@Renderer/components/atoms/ToastMessage";
-import { IconClose, IconPlus } from "@Renderer/components/atoms/icons";
+import { IconClose, IconInformation, IconPlus } from "@Renderer/components/atoms/icons";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@Renderer/components/atoms/Tooltip";
 import Callout from "@Renderer/components/molecules/Callout/Callout";
 import ListModifier from "@Renderer/components/molecules/ListModifiers/ListModifiers";
 import KeyLabel from "@Renderer/components/molecules/KeyTags/KeyLabel";
@@ -65,7 +68,6 @@ import { MacrosType } from "@Renderer/types/macros";
 import { SuperkeysType } from "@Renderer/types/superkeys";
 import { AltRepeatBlock, AltRepeatRule, AltRepeatState } from "@Renderer/types/altRepeat";
 import {
-  COMBO_FLAG_ENABLED,
   COMBO_POSITION_UNUSED,
   ComboEditorProps,
   ComboType,
@@ -82,11 +84,14 @@ import {
   comboMembers,
   duplicateComboIndex,
   emptyCombo,
+  flagsForAction,
+  hasMustHold,
   isLegacyCombosReply,
   overlappingComboIndexes,
   parseCombosRaw,
   parseCombosStrict,
   serializeCombos,
+  withMustHold,
 } from "../../api/parsers/combos";
 import { parseColormapRaw, parseKeymapRaw, parseMacrosRaw, parsePaletteRaw } from "../../api/parsers";
 import { decodeDualUse, readAltRepeatRules } from "../../api/parsers/altRepeat";
@@ -206,14 +211,17 @@ function ComboEditor(props: ComboEditorProps) {
   const [superkeyMode, setSuperkeyMode] = useState<UniqueSuperkeysMode>("unknown");
   /* Offer the battery percentage key, read from the capabilities at load */
   const [batteryPercent, setBatteryPercent] = useState(false);
+  /* Offer must hold, read from the capabilities at load */
+  const [comboHold, setComboHold] = useState(false);
   const uniqueSuperkeys = superkeyMode === "unique";
   const repeatKeyRules = Boolean(store.get("capabilities.repeatKeyRules")) && Boolean(store.get("capabilities.repeatKey"));
   const repeatTapRules = Boolean(store.get("capabilities.repeatKeyTapRules")) && Boolean(store.get("capabilities.repeatKey"));
 
-  /* Follow the Superkey mode and the battery percentage key when App reads the capabilities again. Drafts stay as they are */
+  /* Follow the Superkey mode, the battery percentage key and must hold when App reads the capabilities again. Drafts stay as they are */
   useEffect(() => {
     setSuperkeyMode(uniqueSuperkeysMode(uniqueSuperkeysStore.get()));
     setBatteryPercent(Boolean(store.get("capabilities.batteryPercent")));
+    setComboHold(Boolean(store.get("capabilities.comboHold")));
   }, [capabilitiesRefresh]);
   /* Rows at or above 70 from the load, kept to show what such a result held */
   const [superkeysBeyond, setSuperkeysBeyond] = useState<Map<number, number[]>>(new Map());
@@ -342,6 +350,7 @@ function ComboEditor(props: ComboEditorProps) {
       setSuperkeysState(nextSuperkeysState);
       setSuperkeyMode(uniqueSuperkeysMode(uniqueSuperkeysStore.get()));
       setBatteryPercent(Boolean(store.get("capabilities.batteryPercent")));
+      setComboHold(Boolean(store.get("capabilities.comboHold")));
       setSuperkeysBeyond(skParsed?.beyond ?? new Map());
 
       const keymapRaw = await currentDevice.noCacheCommand("keymap.custom");
@@ -597,7 +606,8 @@ function ComboEditor(props: ComboEditorProps) {
       return;
     }
 
-    neurons[index].combos = list;
+    /* Keep the host-only auto marker out of the store */
+    neurons[index].combos = list.map(({ mustHoldAuto, ...combo }) => combo);
 
     if (table !== null) {
       neurons[index].superkeys = withGeneratedNames(table, labelCtx);
@@ -856,7 +866,7 @@ function ComboEditor(props: ComboEditorProps) {
     if (overLimit()) return;
     /* A new combo starts on the layer the user is looking at. */
     const layer = combos[selected]?.layer ?? 0;
-    const list = renumber(combos.concat([emptyCombo(combos.length, name || i18n.editor.combos.newCombo, layer)]));
+    const list = renumber(combos.concat([emptyCombo(combos.length, name || i18n.editor.combos.newCombo, layer, comboHold)]));
     commit(list, list.length - 1);
     /* A new combo has no keys yet, so the first slot is armed straight away:
      * the next click on the board is its first key. */
@@ -1005,7 +1015,18 @@ function ComboEditor(props: ComboEditorProps) {
     }
 
     log.info(`[Combos] combo ${selected} action -> ${keyCode}`);
-    updateCombo(selected, { ...combo, action: keyCode, flags: combo.flags || COMBO_FLAG_ENABLED });
+    updateCombo(selected, { ...combo, action: keyCode, flags: flagsForAction(combo, keyCode, comboHold) });
+  };
+
+  /* Clear the auto marker, so a later output change keeps the user's choice */
+  const setMustHold = (on: boolean) => {
+    const combo = combos[selected];
+
+    if (!combo || !comboHold) {
+      return;
+    }
+
+    updateCombo(selected, { ...combo, flags: withMustHold(combo.flags, on), mustHoldAuto: false });
   };
 
   /* Show one warning at a time. The combo warning goes first */
@@ -1102,7 +1123,7 @@ function ComboEditor(props: ComboEditorProps) {
       nextCode === current.action
         ? combos
         : combos.map((each, index) =>
-            index === selected ? { ...each, action: nextCode, flags: each.flags || COMBO_FLAG_ENABLED } : each,
+            index === selected ? { ...each, action: nextCode, flags: flagsForAction(each, nextCode, comboHold) } : each,
           );
 
     /* Check every key that uses an edited Superkey, on the custom and the default layers */
@@ -1596,6 +1617,23 @@ function ComboEditor(props: ComboEditorProps) {
               </Button>
             </div>
           </div>
+
+          {comboHold && (
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <Checkbox id="comboMustHold" checked={hasMustHold(combo.flags)} onCheckedChange={checked => setMustHold(checked === true)} />
+              <Label htmlFor="comboMustHold" className="text-ssm">
+                {i18n.editor.combos.mustHold}
+              </Label>
+              <TooltipProvider delayDuration={200}>
+                <Tooltip>
+                  <TooltipTrigger className="[&_svg]:text-purple-100 [&_svg]:dark:text-purple-200">
+                    <IconInformation />
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">{i18n.editor.combos.mustHoldTip}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
+          )}
 
           {duplicateOf >= 0 && (
             <div className="mt-3 text-center text-ssm font-semibold text-orange-200">

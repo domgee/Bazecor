@@ -540,6 +540,9 @@ const English = {
       cloneMissing: "This combo's result uses a Superkey that is not defined, so the copy starts without a result.",
       backupSkipped: "The combos are saved, but the backup was skipped because {0} could not be read.",
       backupFailed: "The combos are saved, but the backup after the save failed.",
+      mustHold: "Must hold",
+      mustHoldTip:
+        "The combo fires only after all its keys stay down for the hold time set in Preferences. Releasing a key or pressing another key earlier types the keys normally.",
       createModal: {
         createNew: "Name your new combo",
         rename: "Rename combo",
@@ -986,6 +989,19 @@ const English = {
       idleTimeTip:
         "A combo will not start until this amount of time has elapsed since the last keypress. The lower the time, the snappier it will feel, but the higher the risk of accidental triggers.",
       idleTimeDisabled: "Off",
+      holdTime: "Hold time for must hold combos",
+      holdTimeTip:
+        "A combo marked Must hold in the Combo Editor fires only after all its keys stay down this long. Releasing a key or pressing another key earlier types the keys normally.",
+      holdTimeReadError: "Could not read the hold time",
+      lastChord: "Last chord",
+      lastChordTip:
+        "Measured when the keyboard's combo logic receives the key presses, not when the keys go down. A dominant layer key or a pending swap hands tap can delay them.",
+      lastChordLine: "{0} between the first and the last key reaching the combo logic (same scan: {1})",
+      lastChordNone: "No chord since the keyboard started",
+      lastChordUnread: "Could not read the last chord",
+      refresh: "Refresh",
+      yes: "yes",
+      no: "no",
     },
     defaultLabel: "default",
     backupFolder: {
