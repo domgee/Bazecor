@@ -57,10 +57,9 @@ import {
 import {
   BATTERY_PERCENT_COMMAND,
   backupBatteryPercent,
-  batteryPercentDefaults,
   batteryPercentFilteredWarning,
   needsBatteryPercentReset,
-  writeBatteryPercent,
+  resetBatteryPercent,
 } from "../parsers/batteryPercent";
 import restoreCommand from "./restoreCommand";
 import { fitPaletteToFormat } from "../parsers/palette";
@@ -500,7 +499,7 @@ export default class Backup {
     const clearLedCustom = needsLedCustomClear(original, supported);
     const clearDominant = needsDominantClear(original, supported);
     const resetDominantTimeout = needsDominantTimeoutReset(original, supported);
-    const resetBatteryPercent = needsBatteryPercentReset(original, supported);
+    const defaultBatteryPercent = needsBatteryPercentReset(original, supported);
     data = data.map(c => (typeof c.data === "string" ? { ...c, data: fitCommandToDevice(c.command, c.data, targetProduct) } : c));
     // Reorder to ensure superkeys are restored before keymap
     try {
@@ -608,12 +607,13 @@ export default class Backup {
           await writeDominantTimeout(device, DOMINANT_TIMEOUT_DEFAULT);
         }
 
-        if (resetBatteryPercent) {
-          await writeBatteryPercent(device, batteryPercentDefaults());
-        }
-
         if (holdModsData !== undefined) {
           Backup.addRestoreWarning(await restoreHoldMods(device, String(holdModsData).trim(), holdModsTarget));
+        }
+
+        /* Reset the battery percentage settings last, and only warn when it fails */
+        if (defaultBatteryPercent) {
+          Backup.addRestoreWarning(await resetBatteryPercent(device));
         }
 
         await device.noCacheCommand("led.mode 0");
@@ -804,12 +804,13 @@ export default class Backup {
           await writeDominantTimeout(device, DOMINANT_TIMEOUT_DEFAULT);
         }
 
-        if (needsBatteryPercentReset(Object.keys(data), supported)) {
-          await writeBatteryPercent(device, batteryPercentDefaults());
-        }
-
         if (holdModsData !== undefined) {
           Backup.addRestoreWarning(await restoreHoldMods(device, String(holdModsData).trim(), holdModsTarget));
+        }
+
+        /* Reset the battery percentage settings last, and only warn when it fails */
+        if (needsBatteryPercentReset(Object.keys(data), supported)) {
+          Backup.addRestoreWarning(await resetBatteryPercent(device));
         }
 
         log.info("Settings restored OK");

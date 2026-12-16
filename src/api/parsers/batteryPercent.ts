@@ -42,6 +42,9 @@ const THUMB_GAP_SIZE = LAST_THUMB_GAP - FIRST_THUMB_GAP + 1;
 /** Warning for a battery percentage entry the restore skipped, because the keyboard does not list its command. */
 export const BATTERY_PERCENT_NOT_RESTORED = "The battery percentage settings were not restored, because the keyboard does not support them.";
 
+/** Warning for a restore that could not set the battery percentage settings to their defaults. */
+export const BATTERY_PERCENT_NOT_RESET = "The battery percentage settings could not be set to their defaults.";
+
 /** The keys of the digits 0..9 and the palette colours of the battery percentage display. */
 export interface BatteryPercentSettings {
   positions: number[];
@@ -51,7 +54,7 @@ export interface BatteryPercentSettings {
   background: number;
 }
 
-/** The firmware's defaults: the number row 1..0 and Off as background. Take a copy with batteryPercentDefaults. */
+/** Mirror the firmware's defaults, the number row 1..0, colours 8, 5 and 2 and an Off background. Take a copy with batteryPercentDefaults. */
 export const BATTERY_PERCENT_DEFAULTS: Readonly<BatteryPercentSettings> = {
   positions: [10, 1, 2, 3, 4, 5, 6, 7, 8, 9],
   tens: 8,
@@ -342,7 +345,28 @@ export const saveBatteryPercent = async (
   }
 
   await writeBatteryPercent(device, settings);
+
   return true;
+};
+
+/** The error of a backup that could not read the settings. */
+export class BatteryPercentBackupError extends Error {
+  constructor() {
+    super(`Could not read ${BATTERY_PERCENT_COMMAND} for the backup`);
+    this.name = "BatteryPercentBackupError";
+  }
+}
+
+/** Write the defaults for a restore whose backup predates the settings. Return a warning instead of throwing, since the settings do not
+ * depend on the rest of the restore. */
+export const resetBatteryPercent = async (device: BatteryPercentDevice): Promise<string | undefined> => {
+  try {
+    await writeBatteryPercent(device, batteryPercentDefaults());
+  } catch (error) {
+    return BATTERY_PERCENT_NOT_RESET;
+  }
+
+  return undefined;
 };
 
 /** Read the settings uncached for a backup and return them serialized. Throw when they cannot be read, since a backup without them would
@@ -351,7 +375,7 @@ export const backupBatteryPercent = async (device: BatteryPercentDevice): Promis
   const settings = await readParsed(device);
 
   if (settings === null) {
-    throw new Error(`Could not read ${BATTERY_PERCENT_COMMAND} for the backup`);
+    throw new BatteryPercentBackupError();
   }
 
   return serializeBatteryPercent(settings);

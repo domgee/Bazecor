@@ -3,10 +3,12 @@ import {
   BATTERY_PERCENT_COMMAND,
   BATTERY_PERCENT_DEFAULTS,
   BATTERY_PERCENT_LEDS,
+  BATTERY_PERCENT_NOT_RESET,
   BATTERY_PERCENT_NOT_RESTORED,
   BATTERY_PERCENT_OFF,
   BatteryPercentDevice,
   BatteryPercentSettings,
+  BatteryPercentBackupError,
   backupBatteryPercent,
   batteryPercentDefaults,
   batteryPercentFilteredWarning,
@@ -17,6 +19,7 @@ import {
   positionToLed,
   previewColormap,
   readBatteryPercent,
+  resetBatteryPercent,
   restoreBatteryPercent,
   sameBatteryPercent,
   saveBatteryPercent,
@@ -353,6 +356,21 @@ describe("restoreBatteryPercent", () => {
   });
 });
 
+describe("resetBatteryPercent", () => {
+  test("writes the defaults and returns no warning", async () => {
+    const { device, keyboard } = fakeDevice(CUSTOM_RAW);
+
+    expect(await resetBatteryPercent(device)).toBeUndefined();
+    expect(keyboard[BATTERY_PERCENT_COMMAND]).toBe(DEFAULTS);
+  });
+
+  test("returns a warning instead of throwing when the keyboard rejects the defaults", async () => {
+    const { device } = fakeDevice(CUSTOM_RAW, true);
+
+    expect(await resetBatteryPercent(device)).toBe(BATTERY_PERCENT_NOT_RESET);
+  });
+});
+
 describe("saveBatteryPercent", () => {
   test("sends nothing when the settings equal the saved ones", async () => {
     const { device, noCacheCommand } = fakeDevice(CUSTOM_RAW);
@@ -383,6 +401,9 @@ describe("backupBatteryPercent", () => {
   test("throws when the settings can not be read", async () => {
     const { device } = fakeDevice("");
 
-    await expect(backupBatteryPercent(device)).rejects.toThrow("Could not read battery.percent for the backup");
+    const read = backupBatteryPercent(device);
+
+    await expect(read).rejects.toThrow("Could not read battery.percent for the backup");
+    await expect(read).rejects.toBeInstanceOf(BatteryPercentBackupError);
   });
 });

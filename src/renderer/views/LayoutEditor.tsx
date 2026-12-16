@@ -94,6 +94,7 @@ import { SwapCellTarget, useKeySwapDrag } from "@Renderer/modules/KeySwap/swapDr
 import LayerDropList from "@Renderer/modules/KeySwap/LayerDropList";
 import {
   BackupSkippedError,
+  backupOrSkip,
   HOLD_TIMEOUT_COMMAND,
   PRIOR_INTERVAL_COMMAND,
   readGlobalNumber,
@@ -2303,7 +2304,7 @@ const LayoutEditor = (props: LayoutEditorProps) => {
           }
 
           const commands = await Backup.Commands(currentDevice);
-          const backup = await bkp.DoBackup(commands, neuronID, currentDevice);
+          const backup = await backupOrSkip(() => bkp.DoBackup(commands, neuronID, currentDevice));
           Backup.SaveBackup(backup, currentDevice);
         },
         error => {

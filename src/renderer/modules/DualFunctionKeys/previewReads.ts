@@ -24,7 +24,7 @@ import { QUICK_TAP_COMMAND, parseQuickTapTerm } from "../../../api/parsers/quick
 import { ParsedSuperkeys, SUPERKEYS_COMMAND, parseSuperkeysTable } from "../../../api/parsers/superkeys";
 import { LED_CUSTOM_COMMAND, parseLedCustomRaw } from "../../../api/parsers/ledCustom";
 import { DOMINANT_MAP_COMMAND, parseDominantMap } from "../../../api/parsers/dominant";
-import { BATTERY_PERCENT_COMMAND, parseBatteryPercent } from "../../../api/parsers/batteryPercent";
+import { BATTERY_PERCENT_COMMAND, BatteryPercentBackupError, parseBatteryPercent } from "../../../api/parsers/batteryPercent";
 
 /* Decide whether the global settings the per-position options read for their previews can be backed up. A failed read leaves its reply in
  * the Device cache, and the backup after a save would record it */
@@ -90,6 +90,19 @@ export class BackupSkippedError extends Error {
     this.command = command;
   }
 }
+
+/** Run `backup` and turn its failed battery.percent read into a BackupSkippedError, since the read can fail after the check before it. */
+export const backupOrSkip = async <T>(backup: () => Promise<T>): Promise<T> => {
+  try {
+    return await backup();
+  } catch (error) {
+    if (error instanceof BatteryPercentBackupError) {
+      throw new BackupSkippedError(BATTERY_PERCENT_COMMAND);
+    }
+
+    throw error;
+  }
+};
 
 /** Read every preview command again uncached, so the backup records the keyboard's values and not a failed reply from the load. Return the
  * first command that still can not be read, or null. */

@@ -8,7 +8,7 @@ import Device from "../comms/Device";
 import { MACROS_NOT_RESTORED } from "../parsers/macros";
 import { HOLD_MODS_NORMALIZED, HOLD_MODS_NOT_RESTORED } from "../parsers/holdMods";
 import { DOMINANT_NOT_RESTORED } from "../parsers/dominant";
-import { BATTERY_PERCENT_NOT_RESTORED } from "../parsers/batteryPercent";
+import { BATTERY_PERCENT_NOT_RESET, BATTERY_PERCENT_NOT_RESTORED } from "../parsers/batteryPercent";
 
 vi.mock("electron", () => ({ ipcRenderer: { invoke: vi.fn(), send: vi.fn(), on: vi.fn() } }));
 
@@ -734,6 +734,20 @@ describe("Backup of the battery percentage settings", () => {
     expect(restored).toBe(true);
     expect(keyboard["battery.percent"]).toBe(DEFAULTS);
     expect(Backup.takeRestoreWarnings()).toEqual([]);
+  });
+
+  test.each(restoreBoth)("%s finishes the restore with a warning when the defaults are rejected", async (_, restore) => {
+    const { device, keyboard, noCacheCommand } = sonsei(SET);
+    const reply = noCacheCommand.getMockImplementation() as (cmd: string, ...args: string[]) => Promise<unknown>;
+    noCacheCommand.mockImplementation(async (cmd: string, ...args: string[]) =>
+      cmd === "battery.percent" && args.length > 0 ? "error" : reply(cmd, ...args),
+    );
+
+    const restored = await restore(device, [{ command: "keymap.custom", data: "1" }]);
+
+    expect(restored).toBe(true);
+    expect(keyboard["battery.percent"]).toBe(SET["battery.percent"]);
+    expect(Backup.takeRestoreWarnings()).toEqual([BATTERY_PERCENT_NOT_RESET]);
   });
 
   test.each(restoreBoth)("%s restores the backup's settings and resets nothing", async (_, restore) => {

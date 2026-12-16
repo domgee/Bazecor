@@ -58,6 +58,7 @@ import { isUnicodeStepCodePoint } from "@Renderer/modules/Macros/textChars";
 // Tools
 import { useDevice } from "@Renderer/DeviceContext";
 import { i18n } from "@Renderer/i18n";
+import { BackupSkippedError, backupOrSkip, unreadableBeforeBackup } from "@Renderer/modules/DualFunctionKeys/previewReads";
 import Backup from "../../api/backup";
 import Keymap, { KeymapDB } from "../../api/keymap";
 
@@ -326,9 +327,39 @@ function MacroEditor(props: MacroEditorProps) {
         state.altRepeatSaved = serializedRules;
       }
 
-      const commands = await Backup.Commands(currentDevice);
-      const backup = await bkp.DoBackup(commands, neurons[neurons.findIndex(n => n.id === neuronID)].id, currentDevice);
-      Backup.SaveBackup(backup, currentDevice);
+      /* Finish the save when battery.percent can not be read, since the macros are already on the keyboard */
+      try {
+        const unreadable = await unreadableBeforeBackup(currentDevice, {
+          previews: false,
+          hasQuickTap: false,
+          perKey: false,
+          batteryPercent: Boolean(store.get("capabilities.batteryPercent")),
+        });
+
+        if (unreadable !== null) {
+          throw new BackupSkippedError(unreadable);
+        }
+
+        const commands = await Backup.Commands(currentDevice);
+        const backupID = neurons[neurons.findIndex(n => n.id === neuronID)].id;
+        const backup = await backupOrSkip(() => bkp.DoBackup(commands, backupID, currentDevice));
+        Backup.SaveBackup(backup, currentDevice);
+      } catch (backupError) {
+        if (!(backupError instanceof BackupSkippedError)) {
+          throw backupError;
+        }
+
+        log.warn("[MacroEditor] backup after save skipped", backupError);
+        toast.warn(
+          <ToastMessage
+            title={i18n.editor.macros.successFlashTitle}
+            content={i18n.editor.macros.backupSkipped.replace("{0}", backupError.command)}
+            icon={<IconFloppyDisk />}
+          />,
+          { autoClose: 4000, icon: "" },
+        );
+      }
+
       toast.success(<ToastMessage title={i18n.editor.macros.successFlashTitle} content="" icon={<IconFloppyDisk />} />, {
         autoClose: 2000,
         icon: "",

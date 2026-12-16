@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import {
   BackupSkippedError,
   HOLD_TIMEOUT_COMMAND,
+  backupOrSkip,
   PRIOR_INTERVAL_COMMAND,
   firstUnreadable,
   isPreviewReadable,
@@ -12,6 +13,7 @@ import {
   rereadPreviews,
   unreadableBeforeBackup,
 } from "./previewReads";
+import { BatteryPercentBackupError } from "../../../api/parsers/batteryPercent";
 
 const OPTIONS_OFF = "0 0 0 0 0 0 0";
 
@@ -249,6 +251,22 @@ describe("preview reads", () => {
       const { device } = deviceWith({ "battery.percent": "10 1 2 3 4 5 6 7 8 9 8 5 2 16" });
 
       expect(await unreadableBeforeBackup(device, { previews: false, hasQuickTap: false, perKey: false, batteryPercent: true })).toBeNull();
+    });
+
+    test("backupOrSkip turns a failed battery.percent read into a skipped backup", async () => {
+      const skipped = backupOrSkip(async () => {
+        throw new BatteryPercentBackupError();
+      });
+
+      await expect(skipped).rejects.toBeInstanceOf(BackupSkippedError);
+      await expect(skipped).rejects.toMatchObject({ command: "battery.percent" });
+    });
+
+    test("backupOrSkip passes other backup errors and results through", async () => {
+      const failed = new Error("timeout");
+
+      await expect(backupOrSkip(async () => Promise.reject(failed))).rejects.toBe(failed);
+      expect(await backupOrSkip(async () => "saved")).toBe("saved");
     });
 
     test("read only qukeys.perKey when only its load failed", async () => {
