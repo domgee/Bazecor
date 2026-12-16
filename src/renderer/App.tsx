@@ -59,6 +59,7 @@ import { hasKeyOverridesCommand } from "../api/parsers/keyOverrides";
 import { hasLedCustomCommand } from "../api/parsers/ledCustom";
 import { hasDominantCommands } from "../api/parsers/dominant";
 import { hasBatteryPercentCommand } from "../api/parsers/batteryPercent";
+import { hasComboHoldCommand } from "../api/parsers/comboHold";
 import { hasConditionalLayersCommand } from "../api/parsers/conditionalLayers";
 import { hasQuickTapCommand } from "../api/parsers/quickTap";
 import { hasDualFunctionCommands } from "../api/parsers/dualFunction";
@@ -82,8 +83,8 @@ const store = Store.getStore();
 // The minimum FW per product for each capability lives in src/versionRules.json.
 // Also reads help for capabilities.layerHold, capabilities.holdMods, capabilities.altRepeat, capabilities.keyOverrides, capabilities.quickTap,
 // capabilities.dualFunction, capabilities.conditionalLayers, capabilities.swapHands, capabilities.macroUpgrade, capabilities.macroSteps,
-// capabilities.uniqueSuperkeys, capabilities.repeatKey, capabilities.ledCustom, capabilities.dominantLayer and capabilities.batteryPercent,
-// which official firmware of the same version lacks.
+// capabilities.uniqueSuperkeys, capabilities.repeatKey, capabilities.ledCustom, capabilities.dominantLayer, capabilities.batteryPercent and
+// capabilities.comboHold, which official firmware of the same version lacks.
 // capabilities.uniqueSuperkeys is true or false only after a successful help read and "unknown" when help fails or replies nothing.
 const detectFirmwareCapabilities = async (currentDevice: Device) => {
   try {
@@ -107,7 +108,7 @@ const detectFirmwareCapabilities = async (currentDevice: Device) => {
 
   /* Detect Hold until layer change and its held modifiers table, previous-key rules, key overrides, quick tap, dual-function options,
    * conditional layers, swap hands, the macro options, the highest macro step type, unique Superkeys, the Repeat key, the custom LED
-   * effects, the dominant layer and the battery percentage key through help,
+   * effects, the dominant layer, the battery percentage key and combo must hold through help,
    * because official firmware of the same version lacks them.
    * capabilities.holdMods is informational, since the Layout editor confirms the table with its own help read */
   try {
@@ -154,6 +155,9 @@ const detectFirmwareCapabilities = async (currentDevice: Device) => {
     const batteryPercent = hasBatteryPercentCommand(help);
     store.set("capabilities.batteryPercent", batteryPercent);
     log.info(`[Capabilities] batteryPercent -> available: ${batteryPercent}`);
+    const comboHold = hasComboHoldCommand(help);
+    store.set("capabilities.comboHold", comboHold);
+    log.info(`[Capabilities] comboHold -> available: ${comboHold}`);
     const macroSteps = await readMacroStepLimit(currentDevice, help);
     store.set("capabilities.macroSteps", macroSteps);
     log.info(`[Capabilities] macroSteps -> highest step: ${macroSteps}`);
@@ -172,6 +176,7 @@ const detectFirmwareCapabilities = async (currentDevice: Device) => {
     store.set("capabilities.ledCustom", false);
     store.set("capabilities.dominantLayer", false);
     store.set("capabilities.batteryPercent", false);
+    store.set("capabilities.comboHold", false);
     // Keep the Superkey mode unknown so a save never merges or skips the clash check on a guess
     store.set("capabilities.uniqueSuperkeys", "unknown");
     store.set("capabilities.macroSteps", MACRO_STEP_LIMIT_CLASSIC);

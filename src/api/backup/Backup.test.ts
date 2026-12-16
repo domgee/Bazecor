@@ -88,6 +88,17 @@ describe("Backup.Commands", () => {
     expect(commands).toContain("superkeys.waittime");
     expect(commands).not.toContain("superkeys.unique");
   });
+
+  test("keeps the combo hold time and leaves out the combo state", async () => {
+    const device = {
+      command: async () => "combos.map\r\ncombos.window\r\ncombos.idleTime\r\ncombos.holdTime\r\ncombos.state",
+    } as unknown as Device;
+
+    const commands = await Backup.Commands(device);
+
+    expect(commands).toEqual(expect.arrayContaining(["combos.map", "combos.window", "combos.idleTime", "combos.holdTime"]));
+    expect(commands).not.toContain("combos.state");
+  });
 });
 
 /* A Sonsei that stores each command it is sent and replies with it, as the firmware with the dual-function commands does */

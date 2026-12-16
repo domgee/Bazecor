@@ -19,6 +19,9 @@ export const COMBO_POSITION_UNUSED = 255;
 
 export const COMBO_FLAG_ENABLED = 0x01;
 
+/** Fire the combo only after all its keys stayed down for the hold time. Mirrored from CombosDygma::FLAG_MUST_HOLD. */
+export const COMBO_FLAG_MUST_HOLD = 0x02;
+
 /** Firmware limits, mirrored from CombosDygma.h. */
 export const MAX_COMBOS = 32;
 export const MAX_COMBO_MEMBERS = 6;
@@ -33,6 +36,14 @@ export const LEGACY_COMBO_MEMBERS = 4;
 export const MIN_COMBO_WINDOW = 5;
 export const MAX_COMBO_WINDOW = 500;
 export const DEFAULT_COMBO_WINDOW = 50;
+
+/** Match window minimum of the firmware with must hold, which lowered MIN_MATCH_WINDOW_MS to 1. */
+export const MIN_COMBO_WINDOW_FINE = 1;
+
+/** Hold time bounds, mirrored from CombosDygma::MIN/MAX/DEFAULT_HOLD_TIME_MS. */
+export const MIN_COMBO_HOLD_TIME = 50;
+export const MAX_COMBO_HOLD_TIME = 1000;
+export const DEFAULT_COMBO_HOLD_TIME = 150;
 
 /** Idle time bounds, mirrored from CombosDygma::DEFAULT/MAX_IDLE_TIME_MS. 0
  * turns the requirement off. */
@@ -53,6 +64,8 @@ export interface ComboType {
   flags: number;
   /** The resulting key, as a raw Bazecor keycode. */
   action: number;
+  /** Host-side only. Set on a combo added in this session, so picking a layer output turns must hold on. Never sent to the keyboard. */
+  mustHoldAuto?: boolean;
 }
 
 export interface ComboEditorProps {

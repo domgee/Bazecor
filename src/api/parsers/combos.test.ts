@@ -9,12 +9,16 @@ import {
   combosAtPosition,
   duplicateComboIndex,
   emptyCombo,
+  flagsForAction,
+  hasMustHold,
+  isComboLayerOutput,
   isLegacyCombosReply,
   overlappingComboIndexes,
   parseCombosRaw,
   parseCombosStrict,
   serializeCombos,
   upgradeLegacyCombosReply,
+  withMustHold,
 } from "./combos";
 
 vi.mock("electron-log/renderer", () => ({
@@ -262,5 +266,66 @@ describe("parseCombosStrict", () => {
     ["a legacy reply", reply(1, [[48, 49, 255, 255, 255, 1, 29]], 7)],
   ])("returns null for %s", (_, raw) => {
     expect(parseCombosStrict(raw)).toBeNull();
+  });
+});
+
+describe("must hold", () => {
+  test.each([
+    [17407, false], // Below Layer Lock 1
+    [17408, true], // Layer Lock 1
+    [17417, true], // Layer Lock 10
+    [17418, false], // Above Layer Lock 10
+    [17449, false], // Below Layer Shift 1
+    [17450, true], // Layer Shift 1
+    [17459, true], // Layer Shift 10
+    [17460, false], // Above Layer Shift 10
+    [17491, false], // Below Move to layer 1
+    [17492, true], // Move to layer 1
+    [17501, true], // Move to layer 10
+    [17502, false], // Above Move to layer 10
+    [49160, false], // Below OneShot layer 1
+    [49161, true], // OneShot layer 1
+    [49168, true], // OneShot layer 8
+    [49169, false], // Above OneShot layer 8
+    [4, false], // A
+  ])("isComboLayerOutput(%i) is %s", (code, expected) => {
+    expect(isComboLayerOutput(code)).toBe(expected);
+  });
+
+  test("withMustHold sets and clears bit 1 and keeps the other bits", () => {
+    expect(withMustHold(1, true)).toBe(3);
+    expect(withMustHold(3, true)).toBe(3);
+    expect(withMustHold(3, false)).toBe(1);
+    expect(withMustHold(0, false)).toBe(0);
+    expect(hasMustHold(3)).toBe(true);
+    expect(hasMustHold(1)).toBe(false);
+  });
+
+  test.each([
+    [1, true, true, 17450, 3], // New combo, layer output, capable
+    [3, true, true, 4, 1], // New combo, ordinary key, capable
+    [1, true, false, 17450, 1], // New combo, firmware without must hold
+    [3, false, true, 4, 3], // Combo read from the keyboard keeps its bit
+    [1, false, true, 17450, 1], // Combo read from the keyboard gets no bit
+    [0, false, false, 4, 1], // Disabled combo becomes enabled
+    [2, false, false, 4, 3], // Bit read without support is kept
+  ])("flagsForAction(flags %i, auto %s, capable %s, action %i) is %i", (flags, auto, capable, action, expected) => {
+    const each: ComboType = { ...combo(0, [1, 2], 0), flags, ...(auto ? { mustHoldAuto: true } : {}) };
+
+    expect(flagsForAction(each, action, capable)).toBe(expected);
+  });
+
+  test("emptyCombo marks a new combo only when asked", () => {
+    expect(emptyCombo(0, "x", 0, true).mustHoldAuto).toBe(true);
+    expect(emptyCombo(0, "x", 0)).not.toHaveProperty("mustHoldAuto");
+  });
+
+  test("flags 3 round-trip without the host-only marker", () => {
+    const sent: ComboType = { ...combo(0, [48, 49], 0, 17450), flags: 3, mustHoldAuto: true };
+    const payload = serializeCombos([sent]);
+    const parsed = parseCombosRaw(payload, [sent]);
+
+    expect(payload.split(" ").slice(0, 10).map(Number)).toEqual([1, 48, 49, 255, 255, 255, 255, 0, 3, 17450]);
+    expect(parsed).toEqual([{ ...combo(0, [48, 49], 0, 17450), flags: 3 }]);
   });
 });

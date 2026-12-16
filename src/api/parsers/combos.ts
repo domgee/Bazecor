@@ -17,6 +17,7 @@ import log from "electron-log/renderer";
 
 import {
   COMBO_FLAG_ENABLED,
+  COMBO_FLAG_MUST_HOLD,
   COMBO_POSITION_UNUSED,
   ComboType,
   LEGACY_COMBO_MEMBERS,
@@ -138,14 +139,47 @@ export const remapComboPositions = (raw: string, mapPosition: (position: number)
   return out.join(" ");
 };
 
-export const emptyCombo = (id = 0, name = "", layer = 0): ComboType => ({
+/** `mustHoldAuto` marks a combo added in this session, so picking a layer output turns must hold on (see flagsForAction). */
+export const emptyCombo = (id = 0, name = "", layer = 0, mustHoldAuto = false): ComboType => ({
   id,
   name,
   positions: new Array<number>(MAX_COMBO_MEMBERS).fill(COMBO_POSITION_UNUSED),
   layer,
   flags: COMBO_FLAG_ENABLED,
   action: 0,
+  ...(mustHoldAuto ? { mustHoldAuto: true } : {}),
 });
+
+/* Layer outputs that default a new combo to must hold: Lock, Shift and Move to layer 1..10, and OneShot layer 1..8 */
+const LAYER_OUTPUT_RANGES: [number, number][] = [
+  [17408, 17417],
+  [17450, 17459],
+  [17492, 17501],
+  [49161, 49168],
+];
+
+/** Return true when `code` is a Layer Lock, Layer Shift, Move to layer or OneShot layer key. */
+export const isComboLayerOutput = (code: number): boolean => LAYER_OUTPUT_RANGES.some(([first, last]) => code >= first && code <= last);
+
+/** Return true when `flags` has the must hold bit. */
+export const hasMustHold = (flags: number): boolean => (flags & COMBO_FLAG_MUST_HOLD) !== 0;
+
+/** Return `flags` with the must hold bit set or cleared, keeping the other bits. */
+export const withMustHold = (flags: number, on: boolean): number => (on ? flags | COMBO_FLAG_MUST_HOLD : flags & ~COMBO_FLAG_MUST_HOLD);
+
+/**
+ * Return the flags of `combo` once its output is `action`, always enabled. Set must hold to follow the output only on a combo added in
+ * this session and only when the firmware supports it, so a must hold bit read from the keyboard is kept and never added without support.
+ */
+export const flagsForAction = (combo: ComboType, action: number, capable: boolean): number => {
+  const flags = combo.flags | COMBO_FLAG_ENABLED;
+
+  if (capable && combo.mustHoldAuto) {
+    return withMustHold(flags, isComboLayerOutput(action));
+  }
+
+  return flags;
+};
 
 /**
  * `stored` carries the names, which the firmware blob has no room for. Same

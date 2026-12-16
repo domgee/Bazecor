@@ -517,3 +517,35 @@ describe("battery percentage key", () => {
     expect(vk.virtual.help.data.split("\r\n")).toContain("battery.percent");
   });
 });
+
+describe("combo must hold", () => {
+  test("the Sonsei lists both commands in help, combos.holdTime erasable at 150 ms and combos.state with its nine fields", () => {
+    expect(SonseiWireless.virtual.help.data.split("\r\n")).toEqual(expect.arrayContaining(["combos.holdTime", "combos.state"]));
+    expect(SonseiWireless.virtual["combos.holdTime"]).toEqual({ data: "150", eraseable: true });
+    expect(SonseiWireless.virtual["combos.state"]).toEqual({ data: "0 50 0 0 0 100 0 0 0", eraseable: false });
+  });
+
+  test.each([
+    ["Defy wireless", DefyWireless],
+    ["Raise 2 ANSI", Raise2ANSI],
+  ])("the %s lists it not", (_, template) => {
+    expect(template.virtual.help.data.split("\r\n")).not.toContain("combos.holdTime");
+    expect(template.virtual["combos.holdTime"]).toBeUndefined();
+    expect(template.virtual["combos.state"]).toBeUndefined();
+  });
+
+  test("addMissingVirtualCommands adds both to a Sonsei file saved before them", () => {
+    const vk: VirtualType = JSON.parse(JSON.stringify(SonseiWireless));
+    delete vk.virtual["combos.holdTime"];
+    delete vk.virtual["combos.state"];
+    vk.virtual.help.data = vk.virtual.help.data
+      .split("\r\n")
+      .filter(c => c !== "combos.holdTime" && c !== "combos.state")
+      .join("\r\n");
+
+    const added = addMissingVirtualCommands(vk);
+
+    expect(added).toEqual(["combos.holdTime", "combos.state"]);
+    expect(vk.virtual.help.data.split("\r\n")).toEqual(expect.arrayContaining(["combos.holdTime", "combos.state"]));
+  });
+});
