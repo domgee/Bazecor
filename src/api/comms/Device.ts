@@ -311,6 +311,11 @@ class Device implements DeviceClass {
     return result;
   }
 
+  /** Drop the cached reply of `cmd`, so the next cached read asks the keyboard. */
+  forget(cmd: string) {
+    this.memoryMap.delete(cmd);
+  }
+
   async noCacheCommand(cmd: string, ...args: Array<string>) {
     if (this.isClosed || (this.port === undefined && !this.file)) return undefined;
 

@@ -73,7 +73,12 @@ export type BatteryPercentCard =
   | { state: "error" }
   | ({ state: "ready"; saved: Settings | null; palette: PaletteType[]; battery: number | null } & BatteryPercentUpdate);
 
-const readRaw = async (device: BatteryPercentDevice, command: string): Promise<unknown> => {
+/** The keyboard as the card reads it. `forget` drops a cached reply, as Device does. */
+export interface BatteryPercentCardDevice extends BatteryPercentDevice {
+  forget?(cmd: string): void;
+}
+
+const readRaw = async (device: BatteryPercentCardDevice, command: string): Promise<unknown> => {
   try {
     return await device.noCacheCommand(command);
   } catch (error) {
@@ -81,9 +86,10 @@ const readRaw = async (device: BatteryPercentDevice, command: string): Promise<u
   }
 };
 
-/* Read once more after a rejected reply, so the Device cache ends with the keyboard's latest reply instead of the rejected one */
+/* Read once more after a rejected reply, so the Device cache ends with the keyboard's latest reply. Drop the cached reply when the retry
+ * fails too, since Device caches a caught error, so a later backup reads the keyboard instead of recording it */
 const readParsed = async <T,>(
-  device: BatteryPercentDevice,
+  device: BatteryPercentCardDevice,
   command: string,
   parse: (raw: unknown) => T | null,
 ): Promise<T | null> => {
@@ -93,7 +99,13 @@ const readParsed = async <T,>(
     return first;
   }
 
-  return parse(await readRaw(device, command));
+  const second = parse(await readRaw(device, command));
+
+  if (second === null) {
+    device.forget?.(command);
+  }
+
+  return second;
 };
 
 /** Return the palette in a `palette` reply, or null unless it holds exactly 16 RGB colors. */
@@ -123,7 +135,7 @@ export const parseBatteryLevel = (raw: unknown): number | null => {
 };
 
 /** Read the settings, the palette and the left battery level uncached. Return an error card when the settings or the palette are unreadable. */
-export const loadBatteryPercentCard = async (device: BatteryPercentDevice): Promise<BatteryPercentCard> => {
+export const loadBatteryPercentCard = async (device: BatteryPercentCardDevice): Promise<BatteryPercentCard> => {
   const settings = await readParsed(device, BATTERY_PERCENT_COMMAND, parseBatteryPercent);
   const palette = await readParsed(device, "palette", parseBatteryPercentPalette);
 

@@ -312,6 +312,28 @@ describe("loadBatteryPercentCard", () => {
     expect(device.reads).toEqual(["battery.percent", "palette", "palette"]);
   });
 
+  test("RejectedTwice_ForgetsTheCachedReplyOfEachFailedCommand", async () => {
+    const forget = vi.fn();
+    const failedPalette = createDevice({ firstReplies: { palette: ["", ""] } });
+    const failedSettings = createDevice({ firstReplies: { "battery.percent": ["error", "error"] } });
+    const failedBattery = createDevice({ battery: "" });
+
+    await loadBatteryPercentCard({ noCacheCommand: failedPalette.noCacheCommand, forget });
+    await loadBatteryPercentCard({ noCacheCommand: failedSettings.noCacheCommand, forget });
+    await loadBatteryPercentCard({ noCacheCommand: failedBattery.noCacheCommand, forget });
+
+    expect(forget.mock.calls).toEqual([["palette"], ["battery.percent"], ["wireless.battery.left.level"]]);
+  });
+
+  test("RejectedOnceThenValid_KeepsTheCachedReply", async () => {
+    const forget = vi.fn();
+    const device = createDevice({ firstReplies: { palette: [""] } });
+
+    await loadBatteryPercentCard({ noCacheCommand: device.noCacheCommand, forget });
+
+    expect(forget).not.toHaveBeenCalled();
+  });
+
   test("ReadableSettingsWithBackground_LastBackgroundIsThatColor", async () => {
     const off = await loadBatteryPercentCard(createDevice());
     const colored = await loadBatteryPercentCard(createDevice({ stored: "10 1 2 3 4 5 6 7 8 9 8 5 2 12" }));
