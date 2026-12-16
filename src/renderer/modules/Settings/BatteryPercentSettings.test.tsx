@@ -511,12 +511,17 @@ describe("BatteryPercentSettings in Preferences", () => {
   let device: TestDevice;
   let cancelContext: ReturnType<typeof vi.fn>;
   let failKeymapWrite: boolean;
+  /* Hold the reload's first read until the test resolves it */
+  let holdReload: Promise<void> | null;
+  let reloadStarted: boolean;
   /* The order of the card's reads and the loading flag */
   let events: string[];
 
   beforeEach(() => {
     device = createDevice();
     failKeymapWrite = false;
+    holdReload = null;
+    reloadStarted = false;
     events = [];
     mocks.toastError.mockClear();
     mocks.storeValues["capabilities.batteryPercent"] = true;
@@ -525,6 +530,11 @@ describe("BatteryPercentSettings in Preferences", () => {
       command: async (cmd: string, ...args: string[]) => {
         if (failKeymapWrite && cmd === "keymap.onlyCustom" && args.length > 0) {
           throw new Error("keymap.onlyCustom failed");
+        }
+
+        if (cmd === "hardware.chip_id" && holdReload !== null) {
+          reloadStarted = true;
+          await holdReload;
         }
 
         return "";
@@ -654,6 +664,31 @@ describe("BatteryPercentSettings in Preferences", () => {
 
     unmount();
 
+    expect(cancelContext).toHaveBeenCalledTimes(1);
+  });
+
+  test("LeavingDuringTheReloadAfterAFailedSave_CancelsTheContext", async () => {
+    const { unmount } = renderPreferences();
+    await screen.findByRole("switch");
+    await click(offSwitch());
+    device.acceptWrites = false;
+    let releaseReload: () => void = () => undefined;
+    holdReload = new Promise(resolve => {
+      releaseReload = resolve;
+    });
+
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(reloadStarted).toBe(true));
+    unmount();
+    releaseReload();
+
+    await act(async () => {
+      await new Promise(resolve => {
+        setTimeout(resolve, 0);
+      });
+    });
+
+    expect(device.writes).toHaveLength(1);
     expect(cancelContext).toHaveBeenCalledTimes(1);
   });
 

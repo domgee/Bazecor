@@ -589,6 +589,8 @@ const Preferences = (props: PreferencesProps) => {
 
   /* Reload from the keyboard. Keep the battery percentage draft and the context when its save failed, so Save stays on for a retry */
   const reloadContext = async (keepBatteryPercent: boolean) => {
+    /* Mark the kept draft before the reads, so an unmount during them still closes the context */
+    batteryPercentKept.current = keepBatteryPercent;
     setPreferencesState(initialPreferences);
     setKbData(initialKBData);
     await getNeuronData();
@@ -597,8 +599,6 @@ const Preferences = (props: PreferencesProps) => {
       setWireless(initialWireless);
       await getWirelessPreferences(keepBatteryPercent ? undefined : loadBatteryPercent);
     }
-
-    batteryPercentKept.current = keepBatteryPercent;
 
     if (keepBatteryPercent) {
       return;
