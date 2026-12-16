@@ -544,7 +544,7 @@ const English = {
       mustHoldTip:
         "The combo fires only after all its keys stay down for the hold time set in Preferences. Releasing a key or pressing another key earlier types the keys normally.",
       mustHoldRetroTip:
-        "With Retro Tapping on in Preferences, a Layer Shift combo that you release without pressing another key types its keys, also after the hold time.",
+        "With Retro Tapping on in Preferences, a Layer Shift combo that you release without pressing another key types its keys, also after the hold time. Modifiers and layer keys in it type nothing.",
       createModal: {
         createNew: "Name your new combo",
         rename: "Rename combo",
@@ -829,7 +829,7 @@ const English = {
       chordalThumb: "Thumb keys count as either hand, so Chordal Hold never applies to them.",
       speculative: "Speculative Hold",
       retro: "Retro Tapping",
-      retroCombos: "Combos follow only the global Retro Tapping switch in Preferences.",
+      retroCombos: "Layer Shift combos follow only the global Retro Tapping switch in Preferences.",
       clearKey: "Use global for all",
     },
     oldMacroModal: {
@@ -1147,7 +1147,7 @@ const English = {
       retroTappingTip2: "The keyboard cannot see mouse clicks, so a modifier held for a click also sends the tap key on release.",
       retroTappingTipDefault: "Default value: Off",
       retroTappingComboTip:
-        "Combos whose result is a Layer Shift follow this switch too. Release such a combo without pressing another key, and it types its keys in the order you pressed them. Per-key settings do not apply to combos.",
+        "Combos whose result is a Layer Shift follow this switch too. Release such a combo without pressing another key, and it types its keys in the order you pressed them. A dual-function key types its tap, and modifiers and layer keys type nothing. Per-key settings do not apply to combos.",
       neutralizer: "Add Key on Tap - Modifier neutralizer",
       neutralizerTip1: "Send this key before an Alt or GUI (Cmd, Windows) modifier that was sent on its own is released.",
       neutralizerTip2:
