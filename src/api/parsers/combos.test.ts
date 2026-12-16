@@ -309,6 +309,8 @@ describe("must hold", () => {
     [1, false, true, 17450, 1], // Combo read from the keyboard gets no bit
     [0, false, false, 4, 1], // Disabled combo becomes enabled
     [2, false, false, 4, 3], // Bit read without support is kept
+    [3, true, true, 0, 1], // New combo, output cleared, drops the automatic bit
+    [3, false, true, 0, 3], // Output cleared keeps a bit the user set
   ])("flagsForAction(flags %i, auto %s, capable %s, action %i) is %i", (flags, auto, capable, action, expected) => {
     const each: ComboType = { ...combo(0, [1, 2], 0), flags, ...(auto ? { mustHoldAuto: true } : {}) };
 

@@ -25,6 +25,7 @@ import { ParsedSuperkeys, SUPERKEYS_COMMAND, parseSuperkeysTable } from "../../.
 import { LED_CUSTOM_COMMAND, parseLedCustomRaw } from "../../../api/parsers/ledCustom";
 import { DOMINANT_MAP_COMMAND, parseDominantMap } from "../../../api/parsers/dominant";
 import { BATTERY_PERCENT_COMMAND, BatteryPercentBackupError, parseBatteryPercent } from "../../../api/parsers/batteryPercent";
+import { COMBO_HOLD_COMMAND, ComboHoldBackupError } from "../../../api/parsers/comboHold";
 
 /* Decide whether the global settings the per-position options read for their previews can be backed up. A failed read leaves its reply in
  * the Device cache, and the backup after a save would record it */
@@ -91,8 +92,8 @@ export class BackupSkippedError extends Error {
   }
 }
 
-/** Run `backup` and turn its failed battery.percent read into a BackupSkippedError, since the read can fail after the check before it. Keep
- * the error on a virtual keyboard, whose backup file holds the save. */
+/** Run `backup` and turn its failed battery.percent or combos.holdTime read into a BackupSkippedError, since the read can fail after the
+ * check before it. Keep the error on a virtual keyboard, whose backup file holds the save. */
 export const backupOrSkip = async <T>(backup: () => Promise<T>, isVirtual: boolean): Promise<T> => {
   if (isVirtual) {
     return backup();
@@ -103,6 +104,10 @@ export const backupOrSkip = async <T>(backup: () => Promise<T>, isVirtual: boole
   } catch (error) {
     if (error instanceof BatteryPercentBackupError) {
       throw new BackupSkippedError(BATTERY_PERCENT_COMMAND);
+    }
+
+    if (error instanceof ComboHoldBackupError) {
+      throw new BackupSkippedError(COMBO_HOLD_COMMAND);
     }
 
     throw error;

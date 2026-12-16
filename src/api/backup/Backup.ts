@@ -61,6 +61,7 @@ import {
   needsBatteryPercentReset,
   resetBatteryPercent,
 } from "../parsers/batteryPercent";
+import { COMBO_HOLD_COMMAND, backupComboHoldTime, comboHoldFilteredWarning } from "../parsers/comboHold";
 import restoreCommand from "./restoreCommand";
 import { fitPaletteToFormat } from "../parsers/palette";
 import { SUPERKEYS_COMMAND, fitSuperkeysForTarget } from "../parsers/superkeys";
@@ -332,10 +333,21 @@ export default class Backup {
     for (let i = 0; i < commands.length; i += 1) {
       const command = commands[i];
       log.info(command);
-      /* Read the battery percentage settings uncached and checked. Throw when they can not be read, since a backup without them would
-       * reset them to the defaults on restore */
-      // eslint-disable-next-line no-await-in-loop
-      const data = command === BATTERY_PERCENT_COMMAND ? await backupBatteryPercent(device) : await device.command(command);
+      /* Read the battery percentage settings and the combo hold time uncached and checked. Throw when they can not be read, since a backup
+       * without the battery settings would reset them to the defaults on restore, and one with a failed reply would carry an invalid value */
+      let data: string;
+
+      if (command === BATTERY_PERCENT_COMMAND) {
+        // eslint-disable-next-line no-await-in-loop
+        data = await backupBatteryPercent(device);
+      } else if (command === COMBO_HOLD_COMMAND) {
+        // eslint-disable-next-line no-await-in-loop
+        data = await backupComboHoldTime(device);
+      } else {
+        // eslint-disable-next-line no-await-in-loop
+        data = await device.command(command);
+      }
+
       commandList.push({ command, data });
     }
     const vData = await device.command("version");
@@ -485,6 +497,7 @@ export default class Backup {
     const holdModsTarget = await restoreHoldModsTarget(device, supported, data);
     Backup.addRestoreWarning(dominantFilteredWarning(original, supported));
     Backup.addRestoreWarning(batteryPercentFilteredWarning(original, supported));
+    Backup.addRestoreWarning(comboHoldFilteredWarning(original, supported));
     data = Backup.keepSupportedIn(data, supported);
     data = data.filter(c => typeof c.command === "string" && c.command.trim().length > 0);
     /* Clear the rules, the key overrides, the conditional layers, the custom LED effects, the per-key dual-function overrides and the
@@ -648,6 +661,7 @@ export default class Backup {
         const holdModsTarget = holdModsTargetOf(supported);
         Backup.addRestoreWarning(dominantFilteredWarning(Object.keys(data), supported));
         Backup.addRestoreWarning(batteryPercentFilteredWarning(Object.keys(data), supported));
+        Backup.addRestoreWarning(comboHoldFilteredWarning(Object.keys(data), supported));
         const conversionTarget = defySonseiConversion
           ? await Backup.conversionTarget(device, defySonseiConversion, data.palette?.data)
           : undefined;

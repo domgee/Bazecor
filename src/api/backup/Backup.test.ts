@@ -9,6 +9,7 @@ import { MACROS_NOT_RESTORED } from "../parsers/macros";
 import { HOLD_MODS_NORMALIZED, HOLD_MODS_NOT_RESTORED } from "../parsers/holdMods";
 import { DOMINANT_NOT_RESTORED } from "../parsers/dominant";
 import { BATTERY_PERCENT_NOT_RESET, BATTERY_PERCENT_NOT_RESTORED } from "../parsers/batteryPercent";
+import { COMBO_HOLD_NOT_RESTORED } from "../parsers/comboHold";
 
 vi.mock("electron", () => ({ ipcRenderer: { invoke: vi.fn(), send: vi.fn(), on: vi.fn() } }));
 
@@ -797,6 +798,119 @@ describe("Backup of the battery percentage settings", () => {
 
     expect(restored).toBe(false);
     expect(keyboard["battery.percent"]).toBe(SET["battery.percent"]);
+  });
+});
+
+describe("Backup of the combo hold time", () => {
+  const HOLD_HELP = "keymap.custom\r\ncombos.holdTime";
+  const SET = { help: HOLD_HELP, "combos.holdTime": "150" };
+  const restoreBoth = [
+    [
+      "restoreBackup",
+      (device: Device, entries: { command: string; data: string }[]) =>
+        Backup.restoreBackup([], "neuron", entries as never, device),
+    ],
+    [
+      "restoreVirtual",
+      (device: Device, entries: { command: string; data: string }[]) =>
+        Backup.restoreVirtual(
+          {
+            device: { info: { product: "Sonsei" } },
+            virtual: Object.fromEntries(entries.map(e => [e.command, { data: e.data, eraseable: true }])),
+          } as never,
+          device,
+        ),
+    ],
+  ] as const;
+
+  /* Reply `reply` to uncached reads and `stale` to cached ones, so the backup shows which read it used */
+  const connected = (reply: unknown) => {
+    const noCacheCommand = vi.fn(async () => reply);
+    const device = {
+      file: false,
+      device: { info: { product: "Sonsei" } },
+      noCacheCommand,
+      command: vi.fn(async (cmd: string) => (cmd === "version" ? "v1.2.23 0 0" : "stale")),
+    } as unknown as Device;
+    return { device, noCacheCommand };
+  };
+
+  test("DoBackup reads combos.holdTime uncached and stores it in the keyboard's form", async () => {
+    const { device, noCacheCommand } = connected(" 300\r\n");
+
+    const backup = await new Backup().DoBackup(["keymap.custom", "combos.holdTime"], "neuron", device);
+
+    expect(backup.backup).toEqual([
+      { command: "keymap.custom", data: "stale" },
+      { command: "combos.holdTime", data: "300" },
+    ]);
+    expect(noCacheCommand.mock.calls).toEqual([["combos.holdTime"]]);
+  });
+
+  test.each([
+    ["an empty reply", ""],
+    ["an error reply", "error"],
+    ["a failed request", new Error("timeout")],
+    ["a hold time out of range", "20"],
+  ])("DoBackup throws on %s", async (_, reply) => {
+    const { device } = connected(reply);
+
+    await expect(new Backup().DoBackup(["keymap.custom", "combos.holdTime"], "neuron", device)).rejects.toThrow(
+      "Could not read combos.holdTime for the backup",
+    );
+  });
+
+  test.each(restoreBoth)("%s restores the backup's hold time checked", async (_, restore) => {
+    const { device, keyboard, noCacheCommand } = sonsei(SET);
+
+    const restored = await restore(device, [
+      { command: "keymap.custom", data: "1" },
+      { command: "combos.holdTime", data: "300" },
+    ]);
+
+    expect(restored).toBe(true);
+    expect(keyboard["combos.holdTime"]).toBe("300");
+    expect(noCacheCommand.mock.calls.filter(call => call[0] === "combos.holdTime")).toEqual([["combos.holdTime", "300"], ["combos.holdTime"]]);
+    expect(Backup.takeRestoreWarnings()).toEqual([]);
+  });
+
+  test.each(restoreBoth)("%s sends nothing and warns once on a target that does not list it", async (_, restore) => {
+    const { device, noCacheCommand } = sonsei({ help: "keymap.custom" });
+
+    const restored = await restore(device, [
+      { command: "keymap.custom", data: "1" },
+      { command: "combos.holdTime", data: "300" },
+    ]);
+
+    expect(restored).toBe(true);
+    expect(noCacheCommand.mock.calls.some(call => call[0] === "combos.holdTime")).toBe(false);
+    expect(Backup.takeRestoreWarnings()).toEqual([COMBO_HOLD_NOT_RESTORED]);
+  });
+
+  test.each(restoreBoth)("%s sends nothing and warns when help cannot be read", async (_, restore) => {
+    const { device, noCacheCommand } = sonsei(SET);
+    const reply = noCacheCommand.getMockImplementation() as (cmd: string, ...args: string[]) => Promise<unknown>;
+    noCacheCommand.mockImplementation(async (cmd: string, ...args: string[]) => (cmd === "help" ? new Error("timeout") : reply(cmd, ...args)));
+
+    await restore(device, [
+      { command: "keymap.custom", data: "1" },
+      { command: "combos.holdTime", data: "300" },
+    ]);
+
+    expect(noCacheCommand.mock.calls.some(call => call[0] === "combos.holdTime")).toBe(false);
+    expect(Backup.takeRestoreWarnings()).toContain(COMBO_HOLD_NOT_RESTORED);
+  });
+
+  test.each(restoreBoth)("%s fails on a backup entry the keyboard would reject", async (_, restore) => {
+    const { device, keyboard } = sonsei(SET);
+
+    const restored = await restore(device, [
+      { command: "keymap.custom", data: "1" },
+      { command: "combos.holdTime", data: "2000" },
+    ]);
+
+    expect(restored).toBe(false);
+    expect(keyboard["combos.holdTime"]).toBe("150");
   });
 });
 

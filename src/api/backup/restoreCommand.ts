@@ -41,6 +41,7 @@ import {
   restoreDominantTimeout,
 } from "../parsers/dominant";
 import { BATTERY_PERCENT_COMMAND, BATTERY_PERCENT_NOT_RESTORED, restoreBatteryPercent } from "../parsers/batteryPercent";
+import { COMBO_HOLD_COMMAND, COMBO_HOLD_NOT_RESTORED, restoreComboHoldTime } from "../parsers/comboHold";
 import {
   HOLD_MODS_COMMAND,
   HOLD_MODS_NORMALIZED,
@@ -72,9 +73,9 @@ const restoreAltRepeatHolds = async (
  * term, the dual-function options, the custom LED effects and the held modifiers, whose rejection must fail the restore. Skip macros that
  * use steps the keyboard lacks. Check the keymap write on a target with the held modifiers table, and make partial holds plain on any other
  * target. Send the rest plain. `keysPerLayer` runs only for the previous-key rules, so a plain command never needs the keyboard's layout.
- * `holdModsTarget` is the target's `help` classified once per restore. Send the dominant layer and battery percentage settings, validated
- * and read back, only when `supported`, the target's `help` read once per restore, lists them. Return a warning for the user when a
- * command was skipped or changed. */
+ * `holdModsTarget` is the target's `help` classified once per restore. Send the dominant layer and battery percentage settings and the
+ * combo hold time, validated and read back, only when `supported`, the target's `help` read once per restore, lists them. Return a warning
+ * for the user when a command was skipped or changed. */
 export const restoreCommand = async (
   device: AltRepeatDevice,
   command: string,
@@ -104,6 +105,15 @@ export const restoreCommand = async (
     }
 
     await restoreBatteryPercent(device, data);
+    return undefined;
+  }
+
+  if (command === COMBO_HOLD_COMMAND) {
+    if (!supported?.has(command)) {
+      return COMBO_HOLD_NOT_RESTORED;
+    }
+
+    await restoreComboHoldTime(device, data);
     return undefined;
   }
 

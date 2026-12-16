@@ -28,6 +28,9 @@ import { MAX_COMBO_HOLD_TIME, MIN_COMBO_HOLD_TIME, MIN_COMBO_WINDOW, MIN_COMBO_W
 export const COMBO_HOLD_COMMAND = "combos.holdTime";
 export const COMBO_STATE_COMMAND = "combos.state";
 
+/** Warning for a restore that skipped the hold time on a keyboard without it. */
+export const COMBO_HOLD_NOT_RESTORED = "The combo hold time was not restored, because the keyboard does not support it.";
+
 const STATE_FIELDS = 9;
 const CHORDS_FIELD = 6;
 const GAP_FIELD = 7;
@@ -99,6 +102,12 @@ export const parseComboChordDiag = (raw: unknown): ComboChordDiag | null => {
 
   return { chords: values[CHORDS_FIELD], gapUs: values[GAP_FIELD], sameScan: sameScan === 1 };
 };
+
+/** Return the warning for a backup whose hold time the restore filter drops, since the target's `help` does not list it. */
+export const comboHoldFilteredWarning = (originalCommands: string[], supported: Set<string> | null): string | undefined =>
+  originalCommands.includes(COMBO_HOLD_COMMAND) && supported !== null && !supported.has(COMBO_HOLD_COMMAND)
+    ? COMBO_HOLD_NOT_RESTORED
+    : undefined;
 
 const GAP_MS_FROM_US = 10000;
 
@@ -197,4 +206,34 @@ export const saveComboHoldTime = async (device: ComboHoldDevice, value: number):
   }
 
   await writeChecked(device, value);
+};
+
+/** Write the hold time of a backup entry checked. Throw on a malformed entry without sending anything. */
+export const restoreComboHoldTime = async (device: ComboHoldDevice, data: string): Promise<void> => {
+  const value = parseComboHoldTime(data);
+
+  if (value === null) {
+    throw new Error(`Malformed ${COMBO_HOLD_COMMAND} backup entry`);
+  }
+
+  await writeChecked(device, value);
+};
+
+/** The error of a backup that could not read the hold time. */
+export class ComboHoldBackupError extends Error {
+  constructor() {
+    super(`Could not read ${COMBO_HOLD_COMMAND} for the backup`);
+    this.name = "ComboHoldBackupError";
+  }
+}
+
+/** Read the hold time uncached for a backup. Throw when it cannot be read, so a backup never carries an invalid hold time. */
+export const backupComboHoldTime = async (device: ComboHoldDevice): Promise<string> => {
+  const value = await readComboHoldTime(device);
+
+  if (value === null) {
+    throw new ComboHoldBackupError();
+  }
+
+  return String(value);
 };

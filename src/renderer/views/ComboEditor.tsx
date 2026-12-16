@@ -941,6 +941,8 @@ function ComboEditor(props: ComboEditorProps) {
       ...current,
       positions: new Array<number>(MAX_COMBO_MEMBERS).fill(COMBO_POSITION_UNUSED),
       action: 0,
+      /* Drop an automatic must hold with the output, so a later ordinary output never keeps it */
+      flags: flagsForAction(current, 0, comboHold),
     });
     setOpenSlots(0);
     setPickTarget({ kind: "member", slot: 0 });

@@ -1,6 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
 import {
   COMBO_HOLD_COMMAND,
+  COMBO_HOLD_NOT_RESTORED,
+  ComboHoldBackupError,
+  backupComboHoldTime,
+  comboHoldFilteredWarning,
   COMBO_STATE_COMMAND,
   ComboHoldDevice,
   comboWindowMin,
@@ -168,5 +172,20 @@ describe("keyboard I/O", () => {
     expect(formatChordGap(9999)).toBe("9,999 µs");
     expect(formatChordGap(10000)).toBe("10.0 ms");
     expect(formatChordGap(123456)).toBe("123.5 ms");
+  });
+
+  test("backupComboHoldTime returns the hold time read uncached and throws when it cannot be read", async () => {
+    const { device, noCacheCommand } = fakeDevice({ [COMBO_HOLD_COMMAND]: " 300\r\n" });
+
+    expect(await backupComboHoldTime(device)).toBe("300");
+    expect(noCacheCommand.mock.calls).toEqual([[COMBO_HOLD_COMMAND]]);
+    await expect(backupComboHoldTime(fakeDevice({ [COMBO_HOLD_COMMAND]: "20" }).device)).rejects.toBeInstanceOf(ComboHoldBackupError);
+  });
+
+  test("comboHoldFilteredWarning warns only for a backup with the hold time on a target whose help does not list it", () => {
+    expect(comboHoldFilteredWarning(["keymap.custom", COMBO_HOLD_COMMAND], new Set(["keymap.custom"]))).toBe(COMBO_HOLD_NOT_RESTORED);
+    expect(comboHoldFilteredWarning(["keymap.custom", COMBO_HOLD_COMMAND], new Set([COMBO_HOLD_COMMAND]))).toBeUndefined();
+    expect(comboHoldFilteredWarning(["keymap.custom"], new Set(["keymap.custom"]))).toBeUndefined();
+    expect(comboHoldFilteredWarning([COMBO_HOLD_COMMAND], null)).toBeUndefined();
   });
 });

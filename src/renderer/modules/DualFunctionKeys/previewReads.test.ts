@@ -14,6 +14,7 @@ import {
   unreadableBeforeBackup,
 } from "./previewReads";
 import { BatteryPercentBackupError } from "../../../api/parsers/batteryPercent";
+import { ComboHoldBackupError } from "../../../api/parsers/comboHold";
 
 const OPTIONS_OFF = "0 0 0 0 0 0 0";
 
@@ -260,6 +261,15 @@ describe("preview reads", () => {
 
       await expect(skipped).rejects.toBeInstanceOf(BackupSkippedError);
       await expect(skipped).rejects.toMatchObject({ command: "battery.percent" });
+    });
+
+    test("backupOrSkip turns a failed combos.holdTime read into a skipped backup", async () => {
+      const skipped = backupOrSkip(async () => {
+        throw new ComboHoldBackupError();
+      }, false);
+
+      await expect(skipped).rejects.toBeInstanceOf(BackupSkippedError);
+      await expect(skipped).rejects.toMatchObject({ command: "combos.holdTime" });
     });
 
     test("backupOrSkip passes other backup errors and results through", async () => {
