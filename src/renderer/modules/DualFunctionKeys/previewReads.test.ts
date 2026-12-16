@@ -256,7 +256,7 @@ describe("preview reads", () => {
     test("backupOrSkip turns a failed battery.percent read into a skipped backup", async () => {
       const skipped = backupOrSkip(async () => {
         throw new BatteryPercentBackupError();
-      });
+      }, false);
 
       await expect(skipped).rejects.toBeInstanceOf(BackupSkippedError);
       await expect(skipped).rejects.toMatchObject({ command: "battery.percent" });
@@ -265,8 +265,14 @@ describe("preview reads", () => {
     test("backupOrSkip passes other backup errors and results through", async () => {
       const failed = new Error("timeout");
 
-      await expect(backupOrSkip(async () => Promise.reject(failed))).rejects.toBe(failed);
-      expect(await backupOrSkip(async () => "saved")).toBe("saved");
+      await expect(backupOrSkip(async () => Promise.reject(failed), false)).rejects.toBe(failed);
+      expect(await backupOrSkip(async () => "saved", false)).toBe("saved");
+    });
+
+    test("backupOrSkip keeps a failed battery.percent read on a virtual keyboard, so the save fails", async () => {
+      const failed = new BatteryPercentBackupError();
+
+      await expect(backupOrSkip(async () => Promise.reject(failed), true)).rejects.toBe(failed);
     });
 
     test("read only qukeys.perKey when only its load failed", async () => {

@@ -635,7 +635,7 @@ function ComboEditor(props: ComboEditorProps) {
           perKey: false,
           superkeys: superkeysState !== "unsupported",
           ledCustom: ledState !== "unsupported",
-          batteryPercent: Boolean(store.get("capabilities.batteryPercent")),
+          batteryPercent: !isVirtual && Boolean(store.get("capabilities.batteryPercent")),
         }),
       /* Same as the other editors: a backup after every save. Lens reads the combos it badges from the newest backup */
       backup: async () => {

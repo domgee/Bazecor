@@ -327,13 +327,16 @@ function MacroEditor(props: MacroEditorProps) {
         state.altRepeatSaved = serializedRules;
       }
 
-      /* Finish the save when battery.percent can not be read, since the macros are already on the keyboard */
+      /* Finish the save when battery.percent can not be read, since the macros are already on the keyboard. Fail it on a virtual keyboard,
+       * whose backup file holds the save */
+      const isVirtual = currentDevice.file === true;
+
       try {
         const unreadable = await unreadableBeforeBackup(currentDevice, {
           previews: false,
           hasQuickTap: false,
           perKey: false,
-          batteryPercent: Boolean(store.get("capabilities.batteryPercent")),
+          batteryPercent: !isVirtual && Boolean(store.get("capabilities.batteryPercent")),
         });
 
         if (unreadable !== null) {
@@ -342,7 +345,7 @@ function MacroEditor(props: MacroEditorProps) {
 
         const commands = await Backup.Commands(currentDevice);
         const backupID = neurons[neurons.findIndex(n => n.id === neuronID)].id;
-        const backup = await backupOrSkip(() => bkp.DoBackup(commands, backupID, currentDevice));
+        const backup = await backupOrSkip(() => bkp.DoBackup(commands, backupID, currentDevice), isVirtual);
         Backup.SaveBackup(backup, currentDevice);
       } catch (backupError) {
         if (!(backupError instanceof BackupSkippedError)) {

@@ -91,8 +91,13 @@ export class BackupSkippedError extends Error {
   }
 }
 
-/** Run `backup` and turn its failed battery.percent read into a BackupSkippedError, since the read can fail after the check before it. */
-export const backupOrSkip = async <T>(backup: () => Promise<T>): Promise<T> => {
+/** Run `backup` and turn its failed battery.percent read into a BackupSkippedError, since the read can fail after the check before it. Keep
+ * the error on a virtual keyboard, whose backup file holds the save. */
+export const backupOrSkip = async <T>(backup: () => Promise<T>, isVirtual: boolean): Promise<T> => {
+  if (isVirtual) {
+    return backup();
+  }
+
   try {
     return await backup();
   } catch (error) {

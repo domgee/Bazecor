@@ -2296,7 +2296,8 @@ const LayoutEditor = (props: LayoutEditorProps) => {
             superkeys: superkeysState !== "unsupported",
             ledCustom: ledState !== "unsupported",
             dominant: dominantState === "failed",
-            batteryPercent: Boolean(store.get("capabilities.batteryPercent")),
+            /* Fail the save on a virtual keyboard instead, since its backup file holds the save */
+            batteryPercent: currentDevice.file !== true && Boolean(store.get("capabilities.batteryPercent")),
           });
 
           if (unreadable !== null) {
@@ -2304,7 +2305,7 @@ const LayoutEditor = (props: LayoutEditorProps) => {
           }
 
           const commands = await Backup.Commands(currentDevice);
-          const backup = await backupOrSkip(() => bkp.DoBackup(commands, neuronID, currentDevice));
+          const backup = await backupOrSkip(() => bkp.DoBackup(commands, neuronID, currentDevice), currentDevice.file === true);
           Backup.SaveBackup(backup, currentDevice);
         },
         error => {
