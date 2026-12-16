@@ -210,7 +210,7 @@ function ComboEditor(props: ComboEditorProps) {
   const repeatKeyRules = Boolean(store.get("capabilities.repeatKeyRules")) && Boolean(store.get("capabilities.repeatKey"));
   const repeatTapRules = Boolean(store.get("capabilities.repeatKeyTapRules")) && Boolean(store.get("capabilities.repeatKey"));
 
-  /* Follow the Superkey mode and the battery percentage key when App reads the capabilities again, as after a firmware update. Drafts stay as they are */
+  /* Follow the Superkey mode and the battery percentage key when App reads the capabilities again. Drafts stay as they are */
   useEffect(() => {
     setSuperkeyMode(uniqueSuperkeysMode(uniqueSuperkeysStore.get()));
     setBatteryPercent(Boolean(store.get("capabilities.batteryPercent")));
