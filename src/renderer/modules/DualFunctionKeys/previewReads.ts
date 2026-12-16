@@ -24,6 +24,7 @@ import { QUICK_TAP_COMMAND, parseQuickTapTerm } from "../../../api/parsers/quick
 import { ParsedSuperkeys, SUPERKEYS_COMMAND, parseSuperkeysTable } from "../../../api/parsers/superkeys";
 import { LED_CUSTOM_COMMAND, parseLedCustomRaw } from "../../../api/parsers/ledCustom";
 import { DOMINANT_MAP_COMMAND, parseDominantMap } from "../../../api/parsers/dominant";
+import { BATTERY_PERCENT_COMMAND, parseBatteryPercent } from "../../../api/parsers/batteryPercent";
 
 /* Decide whether the global settings the per-position options read for their previews can be backed up. A failed read leaves its reply in
  * the Device cache, and the backup after a save would record it */
@@ -112,11 +113,20 @@ export const rereadLedCustom = async (device: PreviewDevice) =>
   parseLedCustomRaw(await device.noCacheCommand(LED_CUSTOM_COMMAND)) ?? parseLedCustomRaw(await device.noCacheCommand(LED_CUSTOM_COMMAND));
 
 /** Read again uncached what a backup would record from a failed reply: the previews when `previews`, qukeys.perKey when `perKey`, since
- * its load failed, superkeys.map when `superkeys`, led.custom when `ledCustom` and dominant.map when `dominant`. Return the first command
- * that still can not be read, or null when the backup may run. */
+ * its load failed, superkeys.map when `superkeys`, led.custom when `ledCustom` and dominant.map when `dominant`. Read battery.percent when
+ * `batteryPercent`, since the backup throws when it can not read it. Return the first command that still can not be read, or null when the
+ * backup may run. */
 export const unreadableBeforeBackup = async (
   device: PreviewDevice,
-  checks: { previews: boolean; hasQuickTap: boolean; perKey: boolean; superkeys?: boolean; ledCustom?: boolean; dominant?: boolean },
+  checks: {
+    previews: boolean;
+    hasQuickTap: boolean;
+    perKey: boolean;
+    superkeys?: boolean;
+    ledCustom?: boolean;
+    dominant?: boolean;
+    batteryPercent?: boolean;
+  },
 ): Promise<string | null> => {
   if (checks.previews) {
     const unreadable = await rereadPreviews(device, checks.hasQuickTap);
@@ -140,6 +150,10 @@ export const unreadableBeforeBackup = async (
 
   if (checks.dominant && parseDominantMap(await device.noCacheCommand(DOMINANT_MAP_COMMAND)) === null) {
     return DOMINANT_MAP_COMMAND;
+  }
+
+  if (checks.batteryPercent && parseBatteryPercent(await device.noCacheCommand(BATTERY_PERCENT_COMMAND)) === null) {
+    return BATTERY_PERCENT_COMMAND;
   }
 
   return null;

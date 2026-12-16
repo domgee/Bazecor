@@ -49,11 +49,11 @@ const SonseiWireless: VirtualType = {
   virtual: {
     ...DefyWireless.virtual,
     /* Only the Sonsei firmware has LayerHoldMods with its held modifiers table, AltRepeat, KeyOverrides, quick tap, dual-function options,
-     * conditional layers, swap hands, the macro upgrade, unique Superkeys, the Repeat key, custom LED effects and the dominant layer. Help
-     * lines turn them on */
+     * conditional layers, swap hands, the macro upgrade, unique Superkeys, the Repeat key, custom LED effects, the dominant layer and the
+     * battery percentage key. Help lines turn them on */
     help: {
       ...DefyWireless.virtual.help,
-      data: `${DefyWireless.virtual.help.data}\r\nlayerhold.state\r\nholdmods.map\r\naltrepeat.map\r\nkeyoverrides.map\r\nqukeys.quickTapTerm\r\nqukeys.dualFunction\r\nqukeys.perKey\r\nconditional.map\r\nswaphands.state\r\nmacros.state\r\nmacros.steps\r\nsuperkeys.unique\r\nrepeatkey.state\r\nled.custom\r\ndominant.map\r\ndominant.timeout`,
+      data: `${DefyWireless.virtual.help.data}\r\nlayerhold.state\r\nholdmods.map\r\naltrepeat.map\r\nkeyoverrides.map\r\nqukeys.quickTapTerm\r\nqukeys.dualFunction\r\nqukeys.perKey\r\nconditional.map\r\nswaphands.state\r\nmacros.state\r\nmacros.steps\r\nsuperkeys.unique\r\nrepeatkey.state\r\nled.custom\r\ndominant.map\r\ndominant.timeout\r\nbattery.percent`,
     },
     "layerhold.state": {
       data: "0 0",
@@ -105,6 +105,10 @@ const SonseiWireless: VirtualType = {
     },
     "dominant.timeout": {
       data: "60",
+      eraseable: true,
+    },
+    "battery.percent": {
+      data: "10 1 2 3 4 5 6 7 8 9 8 5 2 16",
       eraseable: true,
     },
     "hardware.version": {

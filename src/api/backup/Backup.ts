@@ -54,6 +54,14 @@ import {
   writeDominantMap,
   writeDominantTimeout,
 } from "../parsers/dominant";
+import {
+  BATTERY_PERCENT_COMMAND,
+  backupBatteryPercent,
+  batteryPercentDefaults,
+  batteryPercentFilteredWarning,
+  needsBatteryPercentReset,
+  writeBatteryPercent,
+} from "../parsers/batteryPercent";
 import restoreCommand from "./restoreCommand";
 import { fitPaletteToFormat } from "../parsers/palette";
 import { SUPERKEYS_COMMAND, fitSuperkeysForTarget } from "../parsers/superkeys";
@@ -325,8 +333,10 @@ export default class Backup {
     for (let i = 0; i < commands.length; i += 1) {
       const command = commands[i];
       log.info(command);
+      /* Read the battery percentage settings uncached and checked. Throw when they can not be read, since a backup without them would
+       * reset them to the defaults on restore */
       // eslint-disable-next-line no-await-in-loop
-      const data = await device.command(command);
+      const data = command === BATTERY_PERCENT_COMMAND ? await backupBatteryPercent(device) : await device.command(command);
       commandList.push({ command, data });
     }
     const vData = await device.command("version");
@@ -475,11 +485,12 @@ export default class Backup {
     const original = data.map(c => c.command);
     const holdModsTarget = await restoreHoldModsTarget(device, supported, data);
     Backup.addRestoreWarning(dominantFilteredWarning(original, supported));
+    Backup.addRestoreWarning(batteryPercentFilteredWarning(original, supported));
     data = Backup.keepSupportedIn(data, supported);
     data = data.filter(c => typeof c.command === "string" && c.command.trim().length > 0);
     /* Clear the rules, the key overrides, the conditional layers, the custom LED effects, the per-key dual-function overrides and the
-     * dominant layers, and turn quick tap, the dual-function options and the dominant layer timeout to their defaults, when the backup
-     * predates them. Decide from the backup before the filter */
+     * dominant layers, and turn quick tap, the dual-function options, the dominant layer timeout and the battery percentage settings to
+     * their defaults, when the backup predates them. Decide from the backup before the filter */
     const clearAltRepeat = needsAltRepeatClear(original, supported);
     const clearKeyOverrides = needsKeyOverridesClear(original, supported);
     const clearQuickTap = needsQuickTapClear(original, supported);
@@ -489,6 +500,7 @@ export default class Backup {
     const clearLedCustom = needsLedCustomClear(original, supported);
     const clearDominant = needsDominantClear(original, supported);
     const resetDominantTimeout = needsDominantTimeoutReset(original, supported);
+    const resetBatteryPercent = needsBatteryPercentReset(original, supported);
     data = data.map(c => (typeof c.data === "string" ? { ...c, data: fitCommandToDevice(c.command, c.data, targetProduct) } : c));
     // Reorder to ensure superkeys are restored before keymap
     try {
@@ -596,6 +608,10 @@ export default class Backup {
           await writeDominantTimeout(device, DOMINANT_TIMEOUT_DEFAULT);
         }
 
+        if (resetBatteryPercent) {
+          await writeBatteryPercent(device, batteryPercentDefaults());
+        }
+
         if (holdModsData !== undefined) {
           Backup.addRestoreWarning(await restoreHoldMods(device, String(holdModsData).trim(), holdModsTarget));
         }
@@ -631,6 +647,7 @@ export default class Backup {
         const supported = await Backup.supportedCommands(device);
         const holdModsTarget = holdModsTargetOf(supported);
         Backup.addRestoreWarning(dominantFilteredWarning(Object.keys(data), supported));
+        Backup.addRestoreWarning(batteryPercentFilteredWarning(Object.keys(data), supported));
         const conversionTarget = defySonseiConversion
           ? await Backup.conversionTarget(device, defySonseiConversion, data.palette?.data)
           : undefined;
@@ -749,8 +766,8 @@ export default class Backup {
         }
 
         /* Clear the rules, the key overrides, the conditional layers, the custom LED effects, the per-key dual-function overrides and the
-         * dominant layers, and turn quick tap, the dual-function options and the dominant layer timeout to their defaults, when the file
-         * predates them */
+         * dominant layers, and turn quick tap, the dual-function options, the dominant layer timeout and the battery percentage settings to
+         * their defaults, when the file predates them */
         if (needsAltRepeatClear(Object.keys(data), supported)) {
           await writeAltRepeatRules(device, [], 0, 0);
         }
@@ -785,6 +802,10 @@ export default class Backup {
 
         if (needsDominantTimeoutReset(Object.keys(data), supported)) {
           await writeDominantTimeout(device, DOMINANT_TIMEOUT_DEFAULT);
+        }
+
+        if (needsBatteryPercentReset(Object.keys(data), supported)) {
+          await writeBatteryPercent(device, batteryPercentDefaults());
         }
 
         if (holdModsData !== undefined) {

@@ -1152,6 +1152,7 @@ const LayoutEditor = (props: LayoutEditorProps) => {
             superkeys: nextSuperkeysState === "failed",
             ledCustom: ledLoad.state === "failed",
             dominant: !dominantOk,
+            batteryPercent: Boolean(store.get("capabilities.batteryPercent")),
           });
 
           if (unreadable !== null) {
@@ -2294,6 +2295,7 @@ const LayoutEditor = (props: LayoutEditorProps) => {
             superkeys: superkeysState !== "unsupported",
             ledCustom: ledState !== "unsupported",
             dominant: dominantState === "failed",
+            batteryPercent: Boolean(store.get("capabilities.batteryPercent")),
           });
 
           if (unreadable !== null) {

@@ -7,6 +7,7 @@ import Backup from "../../api/backup";
 import { MACROS_NOT_RESTORED } from "../../api/parsers/macros";
 import { HOLD_MODS_NORMALIZED, HOLD_MODS_NOT_RESTORED } from "../../api/parsers/holdMods";
 import { DOMINANT_NOT_RESTORED } from "../../api/parsers/dominant";
+import { BATTERY_PERCENT_NOT_RESTORED } from "../../api/parsers/batteryPercent";
 
 const warningText = (warning: string) => {
   const { backupFolder } = i18n.keyboardSettings;
@@ -15,6 +16,7 @@ const warningText = (warning: string) => {
     [HOLD_MODS_NORMALIZED]: backupFolder.holdModsNormalized,
     [HOLD_MODS_NOT_RESTORED]: backupFolder.holdModsNotRestored,
     [DOMINANT_NOT_RESTORED]: backupFolder.dominantNotRestored,
+    [BATTERY_PERCENT_NOT_RESTORED]: backupFolder.batteryPercentNotRestored,
   };
   return texts[warning] ?? warning;
 };

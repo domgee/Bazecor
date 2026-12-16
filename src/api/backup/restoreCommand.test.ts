@@ -8,6 +8,7 @@ import { DUAL_FUNCTION_COMMAND, PER_KEY_COMMAND } from "../parsers/dualFunction"
 import { MACROS_COMMAND, MACROS_NOT_RESTORED } from "../parsers/macros";
 import { HOLD_MODS_COMMAND, HOLD_MODS_NORMALIZED, HOLD_MODS_NOT_RESTORED } from "../parsers/holdMods";
 import { DOMINANT_MAP_COMMAND, DOMINANT_NOT_RESTORED, DOMINANT_TIMEOUT_COMMAND } from "../parsers/dominant";
+import { BATTERY_PERCENT_COMMAND, BATTERY_PERCENT_NOT_RESTORED } from "../parsers/batteryPercent";
 import restoreCommand from "./restoreCommand";
 
 /* A keyboard that stores each table it is sent and replies with it */
@@ -261,6 +262,67 @@ describe("restoreCommand", () => {
       );
       expect(noCacheCommand).not.toHaveBeenCalled();
       expect(sendPlain).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("battery percentage", () => {
+    const LISTED = new Set(["keymap.custom", BATTERY_PERCENT_COMMAND]);
+    const SETTINGS = "57 1 2 3 4 5 6 7 8 9 0 1 2 3";
+
+    test("validates the settings and reads them back when the target lists them, with no plain send", async () => {
+      const { device, noCacheCommand } = mockDevice();
+      const sendPlain = vi.fn(async () => "");
+
+      const warning = await restoreCommand(device, BATTERY_PERCENT_COMMAND, SETTINGS, () => 60, sendPlain, "unlisted", LISTED);
+
+      expect(warning).toBeUndefined();
+      expect(noCacheCommand.mock.calls).toEqual([[BATTERY_PERCENT_COMMAND, SETTINGS], [BATTERY_PERCENT_COMMAND]]);
+      expect(sendPlain).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["a target that does not list it", new Set(["keymap.custom"])],
+      ["an unreadable help", null],
+    ])("skips the entry with a warning on %s", async (_, supported) => {
+      const noCacheCommand = vi.fn();
+      const sendPlain = vi.fn();
+
+      const warning = await restoreCommand(
+        { noCacheCommand },
+        BATTERY_PERCENT_COMMAND,
+        SETTINGS,
+        () => 60,
+        sendPlain,
+        "unlisted",
+        supported,
+      );
+
+      expect(warning).toBe(BATTERY_PERCENT_NOT_RESTORED);
+      expect(noCacheCommand).not.toHaveBeenCalled();
+      expect(sendPlain).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["a missing value", "10 1 2 3 4 5 6 7 8 9 8 5 2"],
+      ["a thumb gap position", "52 1 2 3 4 5 6 7 8 9 8 5 2 16"],
+      ["a background above Off", "10 1 2 3 4 5 6 7 8 9 8 5 2 17"],
+    ])("rejects an entry with %s without sending anything", async (_, data) => {
+      const noCacheCommand = vi.fn();
+      const sendPlain = vi.fn();
+
+      await expect(
+        restoreCommand({ noCacheCommand }, BATTERY_PERCENT_COMMAND, data, () => 60, sendPlain, "unlisted", LISTED),
+      ).rejects.toThrow("Malformed");
+      expect(noCacheCommand).not.toHaveBeenCalled();
+      expect(sendPlain).not.toHaveBeenCalled();
+    });
+
+    test("rejects when the keyboard replies error to the write", async () => {
+      const noCacheCommand = vi.fn(async (_cmd: string, ...args: string[]): Promise<unknown> => (args.length > 0 ? "error" : ""));
+
+      await expect(
+        restoreCommand({ noCacheCommand }, BATTERY_PERCENT_COMMAND, SETTINGS, () => 60, vi.fn(), "unlisted", LISTED),
+      ).rejects.toThrow("rejected");
     });
   });
 

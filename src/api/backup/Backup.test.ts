@@ -8,6 +8,7 @@ import Device from "../comms/Device";
 import { MACROS_NOT_RESTORED } from "../parsers/macros";
 import { HOLD_MODS_NORMALIZED, HOLD_MODS_NOT_RESTORED } from "../parsers/holdMods";
 import { DOMINANT_NOT_RESTORED } from "../parsers/dominant";
+import { BATTERY_PERCENT_NOT_RESTORED } from "../parsers/batteryPercent";
 
 vi.mock("electron", () => ({ ipcRenderer: { invoke: vi.fn(), send: vi.fn(), on: vi.fn() } }));
 
@@ -662,6 +663,115 @@ describe("Backup restore of the dominant layer", () => {
     ]);
 
     expect(Backup.takeRestoreWarnings()).toEqual([]);
+  });
+});
+
+describe("Backup of the battery percentage settings", () => {
+  const PERCENT_HELP = "keymap.custom\r\nbattery.percent";
+  const DEFAULTS = "10 1 2 3 4 5 6 7 8 9 8 5 2 16";
+  const SET = { help: PERCENT_HELP, "battery.percent": "57 1 2 3 4 5 6 7 8 9 0 1 2 3" };
+  const restoreBoth = [
+    [
+      "restoreBackup",
+      (device: Device, entries: { command: string; data: string }[]) =>
+        Backup.restoreBackup([], "neuron", entries as never, device),
+    ],
+    [
+      "restoreVirtual",
+      (device: Device, entries: { command: string; data: string }[]) =>
+        Backup.restoreVirtual(
+          {
+            device: { info: { product: "Sonsei" } },
+            virtual: Object.fromEntries(entries.map(e => [e.command, { data: e.data, eraseable: true }])),
+          } as never,
+          device,
+        ),
+    ],
+  ] as const;
+
+  /* Reply `reply` to uncached reads and `stale` to cached ones, so the backup shows which read it used */
+  const connected = (reply: unknown) => {
+    const noCacheCommand = vi.fn(async () => reply);
+    const device = {
+      file: false,
+      device: { info: { product: "Sonsei" } },
+      noCacheCommand,
+      command: vi.fn(async (cmd: string) => (cmd === "version" ? "v1.2.22 0 0" : "stale")),
+    } as unknown as Device;
+    return { device, noCacheCommand };
+  };
+
+  test("DoBackup reads battery.percent uncached and stores it in the keyboard's form", async () => {
+    const { device, noCacheCommand } = connected(" 57  1 2 3 4 5 6 7 8 9 0 1 2 3\r\n");
+
+    const backup = await new Backup().DoBackup(["keymap.custom", "battery.percent"], "neuron", device);
+
+    expect(backup.backup).toEqual([
+      { command: "keymap.custom", data: "stale" },
+      { command: "battery.percent", data: "57 1 2 3 4 5 6 7 8 9 0 1 2 3" },
+    ]);
+    expect(noCacheCommand.mock.calls).toEqual([["battery.percent"]]);
+  });
+
+  test.each([
+    ["an empty reply", ""],
+    ["an error reply", "error"],
+    ["a failed request", new Error("timeout")],
+    ["invalid settings", "10 1 2 3 4 5 6 7 8 10 8 5 2 16"],
+  ])("DoBackup throws on %s", async (_, reply) => {
+    const { device } = connected(reply);
+
+    await expect(new Backup().DoBackup(["keymap.custom", "battery.percent"], "neuron", device)).rejects.toThrow(
+      "Could not read battery.percent for the backup",
+    );
+  });
+
+  test.each(restoreBoth)("%s writes the defaults on a listed target for a backup that predates them", async (_, restore) => {
+    const { device, keyboard } = sonsei(SET);
+
+    const restored = await restore(device, [{ command: "keymap.custom", data: "1" }]);
+
+    expect(restored).toBe(true);
+    expect(keyboard["battery.percent"]).toBe(DEFAULTS);
+    expect(Backup.takeRestoreWarnings()).toEqual([]);
+  });
+
+  test.each(restoreBoth)("%s restores the backup's settings and resets nothing", async (_, restore) => {
+    const { device, keyboard, noCacheCommand } = sonsei({ ...SET, "battery.percent": DEFAULTS });
+
+    const restored = await restore(device, [
+      { command: "keymap.custom", data: "1" },
+      { command: "battery.percent", data: "57 1 2 3 4 5 6 7 8 9 0 1 2 3" },
+    ]);
+
+    expect(restored).toBe(true);
+    expect(keyboard["battery.percent"]).toBe("57 1 2 3 4 5 6 7 8 9 0 1 2 3");
+    expect(noCacheCommand.mock.calls.filter(call => call.length > 1).map(call => call[0])).toEqual(["battery.percent"]);
+  });
+
+  test.each(restoreBoth)("%s sends nothing and warns once on a target that does not list it", async (_, restore) => {
+    const { device, noCacheCommand } = sonsei({ help: "keymap.custom" });
+
+    const restored = await restore(device, [
+      { command: "keymap.custom", data: "1" },
+      { command: "battery.percent", data: "57 1 2 3 4 5 6 7 8 9 0 1 2 3" },
+    ]);
+
+    expect(restored).toBe(true);
+    expect(noCacheCommand.mock.calls.some(call => call[0] === "battery.percent")).toBe(false);
+    expect(Backup.takeRestoreWarnings()).toEqual([BATTERY_PERCENT_NOT_RESTORED]);
+  });
+
+  test.each(restoreBoth)("%s fails on a backup entry the keyboard would reject", async (_, restore) => {
+    const { device, keyboard } = sonsei(SET);
+
+    const restored = await restore(device, [
+      { command: "keymap.custom", data: "1" },
+      { command: "battery.percent", data: "53 1 2 3 4 5 6 7 8 9 0 1 2 3" },
+    ]);
+
+    expect(restored).toBe(false);
+    expect(keyboard["battery.percent"]).toBe(SET["battery.percent"]);
   });
 });
 

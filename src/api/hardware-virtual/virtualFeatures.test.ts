@@ -488,3 +488,32 @@ describe("dominant layer", () => {
     expect(vk.virtual.help.data.split("\r\n")).toEqual(expect.arrayContaining(DOMINANT));
   });
 });
+
+describe("battery percentage key", () => {
+  test("the Sonsei lists battery.percent in help, erasable, with the firmware's defaults", () => {
+    expect(SonseiWireless.virtual.help.data.split("\r\n")).toContain("battery.percent");
+    expect(SonseiWireless.virtual["battery.percent"]).toEqual({ data: "10 1 2 3 4 5 6 7 8 9 8 5 2 16", eraseable: true });
+  });
+
+  test.each([
+    ["Defy wireless", DefyWireless],
+    ["Raise 2 ANSI", Raise2ANSI],
+  ])("the %s lists it not", (_, template) => {
+    expect(template.virtual.help.data.split("\r\n")).not.toContain("battery.percent");
+    expect(template.virtual["battery.percent"]).toBeUndefined();
+  });
+
+  test("addMissingVirtualCommands adds it to a Sonsei file saved before it", () => {
+    const vk: VirtualType = JSON.parse(JSON.stringify(SonseiWireless));
+    delete vk.virtual["battery.percent"];
+    vk.virtual.help.data = vk.virtual.help.data
+      .split("\r\n")
+      .filter(c => c !== "battery.percent")
+      .join("\r\n");
+
+    const added = addMissingVirtualCommands(vk);
+
+    expect(added).toEqual(["battery.percent"]);
+    expect(vk.virtual.help.data.split("\r\n")).toContain("battery.percent");
+  });
+});

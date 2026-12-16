@@ -982,6 +982,7 @@ const English = {
       holdModsNotRestored:
         "The held modifiers of hold until layer change keys were not restored, because the keyboard did not list that option. Those keys send their plain shortcut. Update the firmware and restore again.",
       dominantNotRestored: "Some dominant layer settings were skipped because this firmware does not support them.",
+      batteryPercentNotRestored: "The battery percentage settings were skipped because this firmware does not support them.",
       storeTime: "Backup storage period",
       storeTimeTip: "Determines how long a backup is stored before being deleted",
     },

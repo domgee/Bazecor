@@ -236,6 +236,21 @@ describe("preview reads", () => {
       expect(await unreadableBeforeBackup(device, { previews: false, hasQuickTap: false, perKey: false, dominant: true })).toBeNull();
     });
 
+    test("block the backup while battery.percent can not be read", async () => {
+      const { device, sent } = deviceWith({ "battery.percent": "error" });
+
+      const unreadable = await unreadableBeforeBackup(device, { previews: false, hasQuickTap: false, perKey: false, batteryPercent: true });
+
+      expect(unreadable).toBe("battery.percent");
+      expect(sent).toEqual(["battery.percent"]);
+    });
+
+    test("let the backup run when battery.percent reads", async () => {
+      const { device } = deviceWith({ "battery.percent": "10 1 2 3 4 5 6 7 8 9 8 5 2 16" });
+
+      expect(await unreadableBeforeBackup(device, { previews: false, hasQuickTap: false, perKey: false, batteryPercent: true })).toBeNull();
+    });
+
     test("read only qukeys.perKey when only its load failed", async () => {
       const { device, sent } = deviceWith(READABLE);
 
