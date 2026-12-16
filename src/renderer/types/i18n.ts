@@ -866,6 +866,24 @@ export interface BatteryPreferences {
   batteryDisconnected: string;
   batteryFatalError: string;
   savingModeDescription: string;
+  batteryPercent: BatteryPercentPreferences;
+}
+
+export interface BatteryPercentPreferences {
+  title: string;
+  description: string;
+  readError: string;
+  digitKeys: string;
+  digitKeysHelp: string;
+  previewLevel: string;
+  previewReported: string;
+  previewUnavailable: string;
+  tens: string;
+  ones: string;
+  both: string;
+  background: string;
+  backgroundOff: string;
+  backgroundClash: string;
 }
 
 export interface Bluetooth {

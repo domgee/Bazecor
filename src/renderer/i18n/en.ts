@@ -933,6 +933,25 @@ const English = {
       batteryDisconnected: "Side disconnected!",
       batteryFatalError: "Error!",
       savingModeDescription: `<p><strong>Turn on automatically when the battery level reach 20%.</strong> This mode is designed to optimize and reduce the power consumption helping extend the time between charges.</p>`,
+      batteryPercent: {
+        title: "Battery percentage",
+        description:
+          "Hold the Battery Percentage key to show the exact battery level of the keyboard on ten digit keys. 5% lights digit 0 in the tens color and digit 5 in the ones color. 100% lights digit 1 in the tens color and digit 0 in the both color.",
+        readError:
+          "Could not read the battery percentage settings or the color palette from the keyboard. These settings are not saved. Reconnect the keyboard and open Preferences again.",
+        digitKeys: "Digit keys",
+        digitKeysHelp:
+          "Choose a digit, then click the key that shows it. Clicking a key that belongs to another digit swaps the two keys.",
+        previewLevel: "Preview level",
+        previewReported: "The preview starts at the last level the keyboard reported, {level}%.",
+        previewUnavailable: "The battery level is unavailable, so the preview starts at 50%.",
+        tens: "Tens digit color",
+        ones: "Ones digit color",
+        both: "Both color, when the two digits are equal, as in 44%",
+        background: "Background color, for all other keys",
+        backgroundOff: "Off",
+        backgroundClash: "The background has the same color as a digit, so that digit does not stand out.",
+      },
     },
     RFPreferences: {
       RFSettings: "Repair RF Channel",

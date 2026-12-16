@@ -66,11 +66,20 @@ import { DEFAULT_COMBO_WINDOW } from "@Renderer/types/combos";
 import { WirelessInterface } from "@Renderer/types/wireless";
 import LogoLoader from "@Renderer/components/atoms/loader/LogoLoader";
 import { Neuron } from "@Renderer/types/neurons";
+import BatteryPercentSettings, {
+  BatteryPercentCard,
+  loadBatteryPercentCard,
+} from "@Renderer/modules/Settings/BatteryPercentSettings";
 import Backup from "../../api/backup";
 import { delay } from "../../api/flash/delay";
 import { readQuickTapTerm, saveQuickTapTerm } from "../../api/parsers/quickTap";
 import { readDominantTimeout, saveDominantTimeout } from "../../api/parsers/dominant";
 import { readDualFunctionGlobals, saveDualFunctionGlobals } from "../../api/parsers/dualFunction";
+import {
+  BatteryPercentSettings as BatteryPercentDraft,
+  saveBatteryPercent,
+  sameBatteryPercent,
+} from "../../api/parsers/batteryPercent";
 import { confirmBox } from "../utils/messageBox";
 
 const store = Store.getStore();
@@ -165,6 +174,9 @@ const Preferences = (props: PreferencesProps) => {
   const [wireless, setWireless] = useState<WirelessInterface>(initialWireless);
   const [kbData, setKbData] = useState<KBDataPref>(initialKBData);
   const [preferencesState, setPreferencesState] = useState<PrefState>(initialPreferences);
+  const [batteryPercent, setBatteryPercent] = useState<BatteryPercentCard | null>(null);
+  /* Count the loads, so a reload remounts the card and resets its digit choice and preview */
+  const [batteryPercentLoads, setBatteryPercentLoads] = useState(0);
 
   // Destructuring PROPS
   const {
@@ -474,6 +486,18 @@ const Preferences = (props: PreferencesProps) => {
     setLoading(false);
   }, [setLoading, state.currentDevice]);
 
+  const loadBatteryPercent = useCallback(async () => {
+    if (!state.currentDevice || !store.get("capabilities.batteryPercent")) {
+      setBatteryPercent(null);
+      return;
+    }
+
+    const card = await loadBatteryPercentCard(state.currentDevice);
+    log.info("[BatteryPercent] read ->", card.state === "ready" ? card.saved : "unreadable");
+    setBatteryPercent(card);
+    setBatteryPercentLoads(loads => loads + 1);
+  }, [state.currentDevice]);
+
   const saveKeymapChanges = async () => {
     if (state.currentDevice) {
       await state.currentDevice.command("keymap.onlyCustom", kbData.keymap.onlyCustom.toString());
@@ -555,7 +579,8 @@ const Preferences = (props: PreferencesProps) => {
     }
   };
 
-  const destroyContext = async () => {
+  /* Reload from the keyboard. Keep the battery percentage draft and the context when its save failed, so Save stays on for a retry */
+  const reloadContext = async (keepBatteryPercent: boolean) => {
     setPreferencesState(initialPreferences);
     setKbData(initialKBData);
     await getNeuronData();
@@ -563,14 +588,31 @@ const Preferences = (props: PreferencesProps) => {
       log.info("setting wireless");
       setWireless(initialWireless);
       await getWirelessPreferences();
+
+      if (!keepBatteryPercent) {
+        await loadBatteryPercent();
+      }
     }
+
+    if (keepBatteryPercent) {
+      return;
+    }
+
     setModified(false);
     cancelContext();
   };
 
+  const destroyContext = () => reloadContext(false);
+
   const saveContext = async () => {
     setLoading(true);
     await delay(250);
+
+    /* Stay true until the changed battery percentage settings are on the keyboard */
+    let batteryPercentPending =
+      batteryPercent !== null &&
+      batteryPercent.state === "ready" &&
+      !sameBatteryPercent(batteryPercent.draft, batteryPercent.saved);
 
     try {
       await saveKeymapChanges();
@@ -604,6 +646,17 @@ const Preferences = (props: PreferencesProps) => {
 
         try {
           await saveDominantTimeout(state.currentDevice, kbData.dominantTimeout);
+        } catch (error) {
+          firstSaveError = firstSaveError ?? error;
+        }
+      }
+
+      if (store.get("capabilities.batteryPercent") && batteryPercent !== null && batteryPercent.state === "ready") {
+        log.info("[BatteryPercent] saving", batteryPercent.draft);
+
+        try {
+          await saveBatteryPercent(state.currentDevice, batteryPercent.draft, batteryPercent.saved);
+          batteryPercentPending = false;
         } catch (error) {
           firstSaveError = firstSaveError ?? error;
         }
@@ -647,8 +700,17 @@ const Preferences = (props: PreferencesProps) => {
         },
       );
     }
-    await destroyContext();
+    await reloadContext(batteryPercentPending);
     setLoading(false);
+  };
+
+  const updateBatteryPercent = (draft: BatteryPercentDraft) => {
+    setBatteryPercent(card => (card !== null && card.state === "ready" ? { ...card, draft } : card));
+
+    if (!modified) {
+      startContext();
+      setModified(true);
+    }
   };
 
   const updateKBData = (newKbData: KBDataPref) => {
@@ -791,8 +853,11 @@ const Preferences = (props: PreferencesProps) => {
       setLoading(true);
       updateAutoUpdate(undefined);
       const NID = await getNeuronData();
-      if (connected && (state.currentDevice.device.info.keyboardType === "wireless" || state.currentDevice.device.wireless))
+      if (connected && (state.currentDevice.device.info.keyboardType === "wireless" || state.currentDevice.device.wireless)) {
         await getWirelessPreferences();
+        await loadBatteryPercent();
+      }
+
       const devTools = await ipcRenderer.invoke("is-devtools-opened");
       let darkMode = store.get("settings.darkMode") as string;
       if (!darkMode) {
@@ -974,6 +1039,14 @@ const Preferences = (props: PreferencesProps) => {
                             isCharging={false}
                             deviceType={state.currentDevice.device.info.product as string}
                           />
+                          {batteryPercent !== null && (
+                            <BatteryPercentSettings
+                              key={batteryPercentLoads}
+                              card={batteryPercent}
+                              keymapComponent={state.currentDevice.device.components?.keymap as React.ComponentType | undefined}
+                              onChange={updateBatteryPercent}
+                            />
+                          )}
                           <EnergyManagement
                             wireless={wireless}
                             changeWireless={updateWireless}
