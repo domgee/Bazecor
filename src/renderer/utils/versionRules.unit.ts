@@ -101,6 +101,10 @@ describe("hasFirmwareFeature()", () => {
     { feature: "repeatKeyTapRules", product: "Sonsei", fw: "v1.2.20", expected: true },
     { feature: "repeatKeyTapRules", product: "Sonsei", fw: "v1.3.0", expected: true },
     { feature: "repeatKeyTapRules", product: "Defy", fw: "9.9.9", expected: false },
+    { feature: "comboRetro", product: "Sonsei", fw: "v1.2.23", expected: false },
+    { feature: "comboRetro", product: "Sonsei", fw: "v1.2.24", expected: true },
+    { feature: "comboRetro", product: "Sonsei", fw: "v1.3.0", expected: true },
+    { feature: "comboRetro", product: "Defy", fw: "9.9.9", expected: false },
   ] as const)("$feature on $product $fw -> $expected", async ({ feature, product, fw, expected }) => {
     const { hasFirmwareFeature } = await loadWithBazecor("1.11.0");
     expect(hasFirmwareFeature(feature, product, fw)).toBe(expected);

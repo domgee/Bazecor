@@ -25,6 +25,7 @@ import CustomRadioCheckBox from "@Renderer/components/molecules/Form/CustomRadio
 import KeyLabel from "@Renderer/components/molecules/KeyTags/KeyLabel";
 import { DualFunctionGlobalPreview } from "@Renderer/types/dualFunctionKeys";
 import { KeyType } from "@Renderer/types/layout";
+import Store from "@Renderer/utils/Store";
 
 import {
   DUAL_FUNCTION_MODES,
@@ -143,12 +144,14 @@ function OverridePanel({ override, stored, keyData, role, globals, disabled, onC
   const hand = handOfPosition(position);
   const handLabels = { left: s.handLeft, right: s.handRight, thumb: s.handThumb };
   const { options } = globals;
+  const store = Store.getStore();
+  const comboRetro = Boolean(store.get("capabilities.comboRetro")) && Boolean(store.get("capabilities.comboHold"));
 
   /* Keep a stored Chordal Hold value on a thumb key, which the keyboard ignores since thumbs count as either hand */
-  const triStates: { field: TriStateField; label: string; global: boolean | null; note?: string }[] = [
+  const triStates: { field: TriStateField; label: string; global: boolean | null; note?: string; info?: string }[] = [
     { field: "chordal", label: s.chordal, global: options?.chordal ?? null, note: hand === "thumb" ? s.chordalThumb : undefined },
     { field: "speculative", label: s.speculative, global: options?.speculative ?? null },
-    { field: "retro", label: s.retro, global: options?.retro ?? null },
+    { field: "retro", label: s.retro, global: options?.retro ?? null, info: comboRetro ? s.retroCombos : undefined },
   ];
 
   const changeMode = (choice: string) => {
@@ -240,7 +243,7 @@ function OverridePanel({ override, stored, keyData, role, globals, disabled, onC
         </Select>
       </div>
 
-      {triStates.map(({ field, label, global, note }) => (
+      {triStates.map(({ field, label, global, note, info }) => (
         <div className="flex flex-col gap-1" key={`df-${field}`}>
           <Heading headingLevel={4} renderAs="paragraph-sm">
             {label}
@@ -260,6 +263,7 @@ function OverridePanel({ override, stored, keyData, role, globals, disabled, onC
             </SelectContent>
           </Select>
           {note && <p className="text-ssm text-gray-400 dark:text-gray-300">{note}</p>}
+          {info && <p className="text-ssm text-gray-400 dark:text-gray-300">{info}</p>}
         </div>
       ))}
     </div>

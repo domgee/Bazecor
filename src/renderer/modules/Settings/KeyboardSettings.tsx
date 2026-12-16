@@ -222,6 +222,7 @@ function KeyboardSettings(props: KeyboardSettingsProps) {
   const autoshift = Boolean(store.get("capabilities.autoshift"));
   const combos = Boolean(store.get("capabilities.combos"));
   const comboHold = Boolean(store.get("capabilities.comboHold"));
+  const comboRetro = comboHold && Boolean(store.get("capabilities.comboRetro"));
   const capsword = Boolean(store.get("capabilities.capsword"));
   const quickTap = Boolean(store.get("capabilities.quickTap"));
   const dominantLayer = Boolean(store.get("capabilities.dominantLayer"));
@@ -935,7 +936,9 @@ function KeyboardSettings(props: KeyboardSettingsProps) {
                       label={qukeysLabel(i18n.keyboardSettings.qukeys.retroTapping)}
                       tip={i18n.keyboardSettings.qukeys.retroTappingTip1}
                       points={qukeysTips(
-                        [i18n.keyboardSettings.qukeys.retroTappingTip2],
+                        comboRetro
+                          ? [i18n.keyboardSettings.qukeys.retroTappingTip2, i18n.keyboardSettings.qukeys.retroTappingComboTip]
+                          : [i18n.keyboardSettings.qukeys.retroTappingTip2],
                         i18n.keyboardSettings.qukeys.retroTappingTipDefault,
                       )}
                     />

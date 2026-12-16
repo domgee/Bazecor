@@ -216,6 +216,7 @@ function ComboEditor(props: ComboEditorProps) {
   const uniqueSuperkeys = superkeyMode === "unique";
   const repeatKeyRules = Boolean(store.get("capabilities.repeatKeyRules")) && Boolean(store.get("capabilities.repeatKey"));
   const repeatTapRules = Boolean(store.get("capabilities.repeatKeyTapRules")) && Boolean(store.get("capabilities.repeatKey"));
+  const comboRetro = Boolean(store.get("capabilities.comboRetro"));
 
   /* Follow the Superkey mode, the battery percentage key and must hold when App reads the capabilities again. Drafts stay as they are */
   useEffect(() => {
@@ -1631,7 +1632,9 @@ function ComboEditor(props: ComboEditorProps) {
                   <TooltipTrigger className="[&_svg]:text-purple-100 [&_svg]:dark:text-purple-200">
                     <IconInformation />
                   </TooltipTrigger>
-                  <TooltipContent className="max-w-xs">{i18n.editor.combos.mustHoldTip}</TooltipContent>
+                  <TooltipContent className="max-w-xs">
+                    {comboRetro ? `${i18n.editor.combos.mustHoldTip} ${i18n.editor.combos.mustHoldRetroTip}` : i18n.editor.combos.mustHoldTip}
+                  </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
             </div>

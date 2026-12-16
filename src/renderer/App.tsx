@@ -77,7 +77,8 @@ import HID from "../api/hid/hid";
 const store = Store.getStore();
 
 // Reads the FW version and stores, as capabilities.<feature>, every capability that depends on it
-// (SK 2.0, Layer Lens, Combos, Autoshift, CapsWord, layer hold and key repeat on previous-key rules, swap hands Hold on Superkeys),
+// (SK 2.0, Layer Lens, Combos, Autoshift, CapsWord, layer hold and key repeat on previous-key rules, swap hands Hold on Superkeys,
+// retro tapping on Layer Shift combos),
 // and capabilities.superkeys, which only the first Raise gates on a beta firmware.
 // Runs on connect and again after a firmware update, since the keyboard stays connected through it.
 // The minimum FW per product for each capability lives in src/versionRules.json.

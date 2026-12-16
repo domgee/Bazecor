@@ -90,6 +90,12 @@
       "minFirmware": {
         "Sonsei": "1.2.20"
       }
+    },
+    "comboRetro": {
+      "description": "Retro tapping on Layer Shift combos (Sonsei fork). Shown only together with capabilities.comboHold, which comes from help.",
+      "minFirmware": {
+        "Sonsei": "1.2.24"
+      }
     }
   }
 }

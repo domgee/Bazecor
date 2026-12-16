@@ -748,6 +748,7 @@ export interface Qukeys {
   retroTappingTip1: string;
   retroTappingTip2: string;
   retroTappingTipDefault: string;
+  retroTappingComboTip: string;
   neutralizer: string;
   neutralizerTip1: string;
   neutralizerTip2: string;
